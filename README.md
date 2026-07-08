@@ -40,6 +40,8 @@ To run the full suite of automated benchmarks and evaluate the network slicing p
     ```
 4.  The system will process the simulation across all scenarios and generate a high-resolution PNG dashboard inside a newly created `results/` folder.
 
+![Scenario Benchmarks Comparison](results/scenario_benchmarks_comparison.png)
+
 To run a baseline orchestration test independently:
 ```matlab
 cd src
