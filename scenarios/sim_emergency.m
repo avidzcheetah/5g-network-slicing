@@ -1,16 +1,7 @@
-%% Scenario 3: uRLLC Critical Edge-Channel Drop
-
-function [throughputLog, latencyLog, packetDropLog] = sim_urllc_critical(simTime, carrier, slotDuration, gnobPosition, totalRBs)
-    fprintf('Running Scenario: uRLLC Critical Channel Degradation Stress Test...\n');
+function [throughputLog, latencyLog, packetDropLog, ueConfig] = sim_emergency(simTime, carrier, slotDuration, gnobPosition, totalRBs)
+    fprintf('Running Scenario: Emergency (uRLLC priority)...\n');
     
-    [ueConfig, numUEs] = traffic_generator();
-    
-    % STRESS TEST INJECTION: Move uRLLC devices far away to the cell edge
-    ueConfig(3).Position = [90, 85, 1.5];   % Massive path loss induction
-    ueConfig(4).Position = [0, -95, 1.5];  
-    
-    embbRBsPool  = floor(totalRBs * 0.70); 
-    urllcRBsPool = totalRBs - embbRBsPool;  
+    [ueConfig, numUEs] = traffic_generator('Emergency');
     
     throughputLog  = zeros(numUEs, simTime);
     latencyLog     = zeros(numUEs, simTime);
@@ -20,7 +11,8 @@ function [throughputLog, latencyLog, packetDropLog] = sim_urllc_critical(simTime
 
     for slot = 1:simTime
         [instantaneousRB_Rate, slotDemand] = channel_model(ueConfig, numUEs, gnobPosition, carrier, slotDuration);
-        rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, numUEs);
+        [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs);
+        rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig);
         
         for idx = 1:numUEs
             potentialBitsTx = rbsAssigned(idx) * instantaneousRB_Rate(idx);
@@ -34,7 +26,6 @@ function [throughputLog, latencyLog, packetDropLog] = sim_urllc_critical(simTime
                 packetDropLog(idx, slot) = slotDemand(idx) * 0.20;
             else
                 satisfactionRatio = actualBitsTx / slotDemand(idx);
-                % Latency explodes if spectral efficiency drops too low to meet slot demands
                 latencyLog(idx, slot) = (slotDuration * 1000) + ((1 - satisfactionRatio) * 25);
             end
         end

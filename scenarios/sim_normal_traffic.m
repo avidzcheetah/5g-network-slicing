@@ -1,0 +1,32 @@
+function [throughputLog, latencyLog, packetDropLog, ueConfig] = sim_normal_traffic(simTime, carrier, slotDuration, gnobPosition, totalRBs)
+    fprintf('Running Scenario: Normal Traffic...\n');
+    
+    [ueConfig, numUEs] = traffic_generator('Normal');
+    
+    throughputLog  = zeros(numUEs, simTime);
+    latencyLog     = zeros(numUEs, simTime);
+    packetDropLog  = zeros(numUEs, simTime);
+    avgThroughput  = ones(numUEs, 1) * 500; 
+    alpha          = 0.12; 
+
+    for slot = 1:simTime
+        [instantaneousRB_Rate, slotDemand] = channel_model(ueConfig, numUEs, gnobPosition, carrier, slotDuration);
+        [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs);
+        rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig);
+        
+        for idx = 1:numUEs
+            potentialBitsTx = rbsAssigned(idx) * instantaneousRB_Rate(idx);
+            actualBitsTx = min(potentialBitsTx, slotDemand(idx));
+            throughputLog(idx, slot) = actualBitsTx;
+            
+            avgThroughput(idx) = (1 - alpha) * avgThroughput(idx) + alpha * actualBitsTx;
+            
+            if rbsAssigned(idx) == 0
+                latencyLog(idx, slot) = slotDuration * 1000 * 4;
+            else
+                satisfactionRatio = actualBitsTx / slotDemand(idx);
+                latencyLog(idx, slot) = (slotDuration * 1000) + ((1 - satisfactionRatio) * 5);
+            end
+        end
+    end
+end

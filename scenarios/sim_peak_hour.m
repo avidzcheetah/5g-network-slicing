@@ -1,26 +1,18 @@
-%% Scenario 1: Nominal Network Load Operations
-
-function [throughputLog, latencyLog, packetDropLog] = sim_nominal_load(simTime, carrier, slotDuration, gnobPosition, totalRBs)
-    fprintf('Running Scenario: Nominal Network Operations...\n');
+function [throughputLog, latencyLog, packetDropLog, ueConfig] = sim_peak_hour(simTime, carrier, slotDuration, gnobPosition, totalRBs)
+    fprintf('Running Scenario: Peak Hour (eMBB surge)...\n');
     
-    % Initialize structural components from our decoupled src folder
-    [ueConfig, numUEs] = traffic_generator();
+    [ueConfig, numUEs] = traffic_generator('PeakHour');
     
-    % Define Slice boundaries (Standard 70/30 split)
-    embbRBsPool  = floor(totalRBs * 0.70); 
-    urllcRBsPool = totalRBs - embbRBsPool;  
-    
-    % Trackers
     throughputLog  = zeros(numUEs, simTime);
     latencyLog     = zeros(numUEs, simTime);
     packetDropLog  = zeros(numUEs, simTime);
     avgThroughput  = ones(numUEs, 1) * 500; 
     alpha          = 0.12; 
 
-    % Run simulation timeline
     for slot = 1:simTime
         [instantaneousRB_Rate, slotDemand] = channel_model(ueConfig, numUEs, gnobPosition, carrier, slotDuration);
-        rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, numUEs);
+        [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs);
+        rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig);
         
         for idx = 1:numUEs
             potentialBitsTx = rbsAssigned(idx) * instantaneousRB_Rate(idx);
@@ -29,12 +21,12 @@ function [throughputLog, latencyLog, packetDropLog] = sim_nominal_load(simTime, 
             
             avgThroughput(idx) = (1 - alpha) * avgThroughput(idx) + alpha * actualBitsTx;
             
-            % Nominal Latency calculation
             if rbsAssigned(idx) == 0
-                latencyLog(idx, slot) = slotDuration * 1000 * 4;
+                latencyLog(idx, slot) = slotDuration * 1000 * 6; % Increased buffer penalty
+                packetDropLog(idx, slot) = slotDemand(idx) * 0.15;
             else
                 satisfactionRatio = actualBitsTx / slotDemand(idx);
-                latencyLog(idx, slot) = (slotDuration * 1000) + ((1 - satisfactionRatio) * 5);
+                latencyLog(idx, slot) = (slotDuration * 1000) + ((1 - satisfactionRatio) * 12);
             end
         end
     end
