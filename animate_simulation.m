@@ -43,9 +43,18 @@ alpha = 0.12;
 hFig = figure('Name', '5G Slicing Animation', 'Color', 'w', 'Position', [100, 100, 1000, 800]);
 
 % Axes
-axMap = subplot(2,2,1); hold on; grid on; title('Network Map');
-axBar = subplot(2,2,2); hold on; grid on; title('Dynamic Bandwidth Slicing');
-axLine = subplot(2,2,[3 4]); hold on; grid on; title('Live Throughput');
+axMap = subplot(2,3,[1 4]); hold on; grid on; title('Network Map');
+axBar = subplot(2,3,[2 5]); hold on; grid on; title('Dynamic Bandwidth Slicing');
+axLineE = subplot(3,3,3); hold on; grid on; title('eMBB Throughput (Mbps)');
+axLineU = subplot(3,3,6); hold on; grid on; title('URLLC Throughput (Mbps)');
+axLineM = subplot(3,3,9); hold on; grid on; title('mMTC Throughput (Mbps)');
+
+% Map Legend Dummies
+plot(axMap, NaN, NaN, 'k^', 'MarkerFaceColor', 'k', 'DisplayName', 'Base Station');
+plot(axMap, NaN, NaN, 'bo', 'MarkerFaceColor', 'b', 'DisplayName', 'eMBB');
+plot(axMap, NaN, NaN, 'ro', 'MarkerFaceColor', 'r', 'DisplayName', 'URLLC');
+plot(axMap, NaN, NaN, 'go', 'MarkerFaceColor', 'g', 'DisplayName', 'mMTC');
+legend(axMap, 'Location', 'northwest');
 
 % Preallocate histories (in Mbps)
 tpHistory_eMBB = zeros(1, simTime);
@@ -101,19 +110,41 @@ for slot = 1:simTime
     % ==== DRAW GRAPHICS ====
     % 1. Update Map
     cla(axMap);
-    plot(axMap, gnobPosition(1), gnobPosition(2), 'k^', 'MarkerSize', 12, 'MarkerFaceColor', 'k');
+    % Recreate legend dummy plots
+    plot(axMap, NaN, NaN, 'k^', 'MarkerFaceColor', 'k', 'DisplayName', 'Base Station');
+    plot(axMap, NaN, NaN, 'bo', 'MarkerFaceColor', 'b', 'DisplayName', 'eMBB');
+    plot(axMap, NaN, NaN, 'ro', 'MarkerFaceColor', 'r', 'DisplayName', 'URLLC');
+    plot(axMap, NaN, NaN, 'go', 'MarkerFaceColor', 'g', 'DisplayName', 'mMTC');
+    legend(axMap, 'Location', 'northwest');
+    
+    plot(axMap, gnobPosition(1), gnobPosition(2), 'k^', 'MarkerSize', 12, 'MarkerFaceColor', 'k', 'HandleVisibility', 'off');
     for i=1:numActive
+        % Add slight mobility
+        currentUEConfig(i).Position(1) = currentUEConfig(i).Position(1) + randn*1.5;
+        currentUEConfig(i).Position(2) = currentUEConfig(i).Position(2) + randn*1.5;
+        
         pos = currentUEConfig(i).Position;
         if strcmp(currentUEConfig(i).Type, 'eMBB')
-            plot(axMap, pos(1), pos(2), 'bo', 'MarkerFaceColor', 'b');
+            plot(axMap, pos(1), pos(2), 'bo', 'MarkerFaceColor', 'b', 'HandleVisibility', 'off');
+            if rbsAssigned(i) > 0
+                plot(axMap, [pos(1) gnobPosition(1)], [pos(2) gnobPosition(2)], 'b-', 'Color', [0 0 1 0.2], 'HandleVisibility', 'off');
+            end
         elseif strcmp(currentUEConfig(i).Type, 'uRLLC')
-            plot(axMap, pos(1), pos(2), 'ro', 'MarkerFaceColor', 'r');
+            plot(axMap, pos(1), pos(2), 'ro', 'MarkerFaceColor', 'r', 'HandleVisibility', 'off');
+            if rbsAssigned(i) > 0
+                plot(axMap, [pos(1) gnobPosition(1)], [pos(2) gnobPosition(2)], 'r-', 'Color', [1 0 0 0.4], 'HandleVisibility', 'off');
+            end
         else
-            plot(axMap, pos(1), pos(2), 'go', 'MarkerFaceColor', 'g');
+            plot(axMap, pos(1), pos(2), 'go', 'MarkerFaceColor', 'g', 'HandleVisibility', 'off');
+            if rbsAssigned(i) > 0
+                plot(axMap, [pos(1) gnobPosition(1)], [pos(2) gnobPosition(2)], 'g-', 'Color', [0 1 0 0.3], 'HandleVisibility', 'off');
+            end
         end
     end
+    ueConfig(1:numActive) = currentUEConfig; % Save positions for next frame
+    
     xlim(axMap, [-500 500]); ylim(axMap, [-500 500]);
-    title(axMap, sprintf('Network Map (Active Users: %d)', numActive));
+    title(axMap, sprintf('Network Map\nActive Users: %d | Time: %.1f ms\nScheduler: Proportional Fair', numActive, slot*slotDuration*1000));
     
     % 2. Update Bar
     cla(axBar);
@@ -122,22 +153,32 @@ for slot = 1:simTime
     b.CData(1,:) = [0, 0, 1];
     b.CData(2,:) = [1, 0, 0];
     b.CData(3,:) = [0, 1, 0];
-    set(axBar, 'XTickLabel', {'eMBB', 'uRLLC', 'mMTC'});
-    ylim(axBar, [0 totalRBs+5]);
+    set(axBar, 'XTick', 1:3, 'XTickLabel', {'eMBB', 'URLLC', 'mMTC'});
+    ylim(axBar, [0 totalRBs*1.2]);
     ylabel(axBar, 'Allocated RBs');
     title(axBar, 'Dynamic Slice Resizing');
+    text(axBar, 1, embbRBsPool + 10, sprintf('%d RB', embbRBsPool), 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+    text(axBar, 2, urllcRBsPool + 10, sprintf('%d RB', urllcRBsPool), 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+    text(axBar, 3, mmtcRBsPool + 10, sprintf('%d RB', mmtcRBsPool), 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
     
-    % 3. Update Line (Mbps)
-    cla(axLine);
-    plot(axLine, timeAxis(1:slot), tpHistory_eMBB(1:slot), 'b-', 'LineWidth', 2);
-    plot(axLine, timeAxis(1:slot), tpHistory_uRLLC(1:slot), 'r-', 'LineWidth', 2);
-    plot(axLine, timeAxis(1:slot), tpHistory_mMTC(1:slot), 'g-', 'LineWidth', 2);
-    xlim(axLine, [0 simTime*slotDuration*1000]);
-    ylim(axLine, [0 max([max(tpHistory_eMBB), max(tpHistory_uRLLC), max(tpHistory_mMTC), 10])*1.2]);
-    xlabel(axLine, 'Time (ms)');
-    ylabel(axLine, 'Throughput (Mbps)');
-    title(axLine, 'Live Results Updating');
-    legend(axLine, {'eMBB', 'uRLLC', 'mMTC'}, 'Location', 'northwest');
+    % 3. Update Lines (Mbps)
+    cla(axLineE); cla(axLineU); cla(axLineM);
+    plot(axLineE, timeAxis(1:slot), tpHistory_eMBB(1:slot), 'b-', 'LineWidth', 2);
+    plot(axLineU, timeAxis(1:slot), tpHistory_uRLLC(1:slot), 'r-', 'LineWidth', 2);
+    plot(axLineM, timeAxis(1:slot), tpHistory_mMTC(1:slot), 'g-', 'LineWidth', 2);
+    
+    xlim(axLineE, [0 simTime*slotDuration*1000]);
+    xlim(axLineU, [0 simTime*slotDuration*1000]);
+    xlim(axLineM, [0 simTime*slotDuration*1000]);
+    
+    ylim(axLineE, [0 max([max(tpHistory_eMBB), 10])*1.2]);
+    ylim(axLineU, [0 max([max(tpHistory_uRLLC), 2])*1.2]);
+    ylim(axLineM, [0 max([max(tpHistory_mMTC), 1])*1.2]);
+    
+    ylabel(axLineE, 'Mbps');
+    ylabel(axLineU, 'Mbps');
+    ylabel(axLineM, 'Mbps');
+    xlabel(axLineM, 'Time (ms)');
     
     drawnow;
     
