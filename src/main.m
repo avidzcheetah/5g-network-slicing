@@ -11,9 +11,7 @@ slotDuration = 0.5e-3;
 gnobPosition = [0, 0, 10];      
 totalRBs     = 51; 
 
-% Static Slice Allocation Boundaries (70% eMBB / 30% uRLLC)
-embbRBsPool  = floor(totalRBs * 0.70); 
-urllcRBsPool = totalRBs - embbRBsPool;  
+% Slice Allocation boundaries are now calculated dynamically within the simulation loop
 
 % Instantiate Traffic Profiles via Generator Function
 [ueConfig, numUEs] = traffic_generator();
@@ -31,8 +29,11 @@ for slot = 1:simTime
     % Evaluate Channel State Information (CSI) metrics
     [instantaneousRB_Rate, slotDemand] = channel_model(ueConfig, numUEs, gnobPosition, carrier, slotDuration);
     
+    % Calculate dynamic slice boundaries based on real-time slice demand
+    [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs);
+    
     % Allocate Radio Resource Blocks dynamically via PF metrics scheduler
-    rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, numUEs);
+    rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig);
     
     % Realize Data Transmission & Logging updates
     for idx = 1:numUEs
