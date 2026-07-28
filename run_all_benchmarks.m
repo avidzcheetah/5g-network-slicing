@@ -28,105 +28,118 @@ end
 
 %% 3. Execute Benchmarking Scenarios Pipeline
 % Running Scenario 1: Normal Traffic
-[tx_norm, lat_norm, drop_norm, ueConfig_norm] = sim_normal_traffic(simTime, carrier, slotDuration, gnobPosition, totalRBs);
+[tx_norm, lat_norm, drop_norm, rbs_norm, ueConfig_norm] = sim_normal_traffic(simTime, carrier, slotDuration, gnobPosition, totalRBs);
 
 % Running Scenario 2: Peak Hour
-[tx_peak, lat_peak, drop_peak, ueConfig_peak] = sim_peak_hour(simTime, carrier, slotDuration, gnobPosition, totalRBs);
+[tx_peak, lat_peak, drop_peak, rbs_peak, ueConfig_peak] = sim_peak_hour(simTime, carrier, slotDuration, gnobPosition, totalRBs);
 
 % Running Scenario 3: Emergency
-[tx_emerg, lat_emerg, drop_emerg, ueConfig_emerg] = sim_emergency(simTime, carrier, slotDuration, gnobPosition, totalRBs);
+[tx_emerg, lat_emerg, drop_emerg, rbs_emerg, ueConfig_emerg] = sim_emergency(simTime, carrier, slotDuration, gnobPosition, totalRBs);
 
 % Running Scenario 4: IoT Heavy
-[tx_iot, lat_iot, drop_iot, ueConfig_iot] = sim_iot_heavy(simTime, carrier, slotDuration, gnobPosition, totalRBs);
+[tx_iot, lat_iot, drop_iot, rbs_iot, ueConfig_iot] = sim_iot_heavy(simTime, carrier, slotDuration, gnobPosition, totalRBs);
 
-%% 4. Data Processing & Metric Extraction
 timeAxisMs = (1:simTime) * (slotDuration * 1000);
 
-% Helper function to extract throughput by slice type
-calc_tp = @(tx, config, type) sum(tx(find(arrayfun(@(x) strcmp(x.Type, type), config)), :), 1) ./ 1e3;
-calc_lat = @(lat, config, type) mean(mean(lat(find(arrayfun(@(x) strcmp(x.Type, type), config)), :)));
+%% 4. Data Processing Helper
+get_metric = @(data, config, type) sum(data(find(arrayfun(@(x) strcmp(x.Type, type), config)), :), 1);
+get_mean_metric = @(data, config, type) mean(data(find(arrayfun(@(x) strcmp(x.Type, type), config)), :), 1, 'omitnan');
 
-% Calculate Throughputs
-tp_norm_embb = calc_tp(tx_norm, ueConfig_norm, 'eMBB');
-tp_norm_urllc = calc_tp(tx_norm, ueConfig_norm, 'uRLLC');
+% Plotting macro setup
+scenarios = {'Normal Traffic', 'Peak Hour (eMBB)', 'Emergency (uRLLC)', 'IoT Heavy (mMTC)'};
+configs = {ueConfig_norm, ueConfig_peak, ueConfig_emerg, ueConfig_iot};
+tx_data = {tx_norm, tx_peak, tx_emerg, tx_iot};
+lat_data = {lat_norm, lat_peak, lat_emerg, lat_iot};
+drop_data = {drop_norm, drop_peak, drop_emerg, drop_iot};
+rbs_data = {rbs_norm, rbs_peak, rbs_emerg, rbs_iot};
 
-tp_peak_embb = calc_tp(tx_peak, ueConfig_peak, 'eMBB');
-tp_peak_urllc = calc_tp(tx_peak, ueConfig_peak, 'uRLLC');
-
-tp_emerg_embb = calc_tp(tx_emerg, ueConfig_emerg, 'eMBB');
-tp_emerg_urllc = calc_tp(tx_emerg, ueConfig_emerg, 'uRLLC');
-
-tp_iot_embb = calc_tp(tx_iot, ueConfig_iot, 'eMBB');
-tp_iot_urllc = calc_tp(tx_iot, ueConfig_iot, 'uRLLC');
-tp_iot_mmtc = calc_tp(tx_iot, ueConfig_iot, 'mMTC');
-
-% Calculate Average Latencies [eMBB, uRLLC, mMTC]
-% Fill 0 if slice doesn't exist in scenario
-avgLatencies = [
-    calc_lat(lat_norm, ueConfig_norm, 'eMBB'), calc_lat(lat_norm, ueConfig_norm, 'uRLLC'), 0;
-    calc_lat(lat_peak, ueConfig_peak, 'eMBB'), calc_lat(lat_peak, ueConfig_peak, 'uRLLC'), 0;
-    calc_lat(lat_emerg, ueConfig_emerg, 'eMBB'), calc_lat(lat_emerg, ueConfig_emerg, 'uRLLC'), 0;
-    calc_lat(lat_iot, ueConfig_iot, 'eMBB'), calc_lat(lat_iot, ueConfig_iot, 'uRLLC'), calc_lat(lat_iot, ueConfig_iot, 'mMTC')
-];
-
-% Handle NaN (if a slice has 0 users, it returns NaN, set to 0)
-avgLatencies(isnan(avgLatencies)) = 0;
-
-%% 5. Automated Data Plotting and Visualization Factory
 fprintf('\nGenerating high-performance diagnostic visualization windows...\n');
-hFig = figure('Name', 'System Performance Metrics Comparison Dashboard', 'Color', 'w', 'Position', [100, 100, 1200, 900]);
 
-% --- Subplot 1: Throughput Analysis - Normal vs Peak ---
-subplot(2,2,1);
-if ~isempty(tp_norm_embb); plot(timeAxisMs, tp_norm_embb, 'b-', 'LineWidth', 1.5); hold on; end
-if ~isempty(tp_norm_urllc); plot(timeAxisMs, tp_norm_urllc, 'r-', 'LineWidth', 1.5); end
-if ~isempty(tp_peak_embb); plot(timeAxisMs, tp_peak_embb, 'b--', 'LineWidth', 2); end
-if ~isempty(tp_peak_urllc); plot(timeAxisMs, tp_peak_urllc, 'r--', 'LineWidth', 2); end
-grid on;
-title('Normal vs Peak Hour Throughput', 'FontSize', 11, 'FontWeight', 'bold');
-xlabel('Simulation Timeline (ms)'); ylabel('Throughput (kbps / slot)');
-legend({'eMBB (Normal)', 'uRLLC (Normal)', 'eMBB (Peak)', 'uRLLC (Peak)'}, 'Location', 'best', 'FontSize', 8);
-
-% --- Subplot 2: Throughput Analysis - Emergency vs IoT ---
-subplot(2,2,2);
-if ~isempty(tp_emerg_embb); plot(timeAxisMs, tp_emerg_embb, 'b-', 'LineWidth', 1.5); hold on; end
-if ~isempty(tp_emerg_urllc); plot(timeAxisMs, tp_emerg_urllc, 'r-', 'LineWidth', 1.5); end
-if ~isempty(tp_iot_mmtc); plot(timeAxisMs, tp_iot_mmtc, 'g-', 'LineWidth', 1.5); end
-grid on;
-title('Emergency vs IoT Heavy Throughput', 'FontSize', 11, 'FontWeight', 'bold');
-xlabel('Simulation Timeline (ms)'); ylabel('Throughput (kbps / slot)');
-legend({'eMBB (Emergency)', 'uRLLC (Emergency)', 'mMTC (IoT)'}, 'Location', 'best', 'FontSize', 8);
-
-% --- Subplot 3: Cross-Scenario Latency Comparison Bar Plot ---
-subplot(2,2,[3 4]);
-hBar = bar(avgLatencies, 0.7, 'EdgeColor', 'none');
-hBar(1).FaceColor = [0.15, 0.45, 0.74]; % Soft Blue (eMBB)
-hBar(2).FaceColor = [0.85, 0.33, 0.10]; % Deep Red (uRLLC)
-hBar(3).FaceColor = [0.46, 0.67, 0.18]; % Green (mMTC)
-grid on;
-set(gca, 'XTickLabel', {'Normal Traffic', 'Peak Hour', 'Emergency', 'IoT Heavy'}, 'FontSize', 10);
-title('Slice End-to-End Latency Profile Breakdown', 'FontSize', 12, 'FontWeight', 'bold');
-ylabel('Mean Latency Delay (ms)');
-legend({'eMBB Latency', 'uRLLC Latency', 'mMTC Latency'}, 'Location', 'northwest');
-
-% Annotate data bars cleanly
-for i = 1:size(avgLatencies, 1)
-    for j = 1:size(avgLatencies, 2)
-        if avgLatencies(i,j) > 0
-            xPos = i + (j - 2) * 0.22; % Calculate centered offsets
-            yPos = avgLatencies(i, j);
-            text(xPos, yPos + 0.5, sprintf('%.1f', yPos), 'HorizontalAlignment', 'center', 'FontWeight', 'bold', 'FontSize', 8);
-        end
-    end
+%% Figure 1: Throughput vs Time
+hFig1 = figure('Name', 'Throughput vs Time', 'Color', 'w', 'Position', [100, 100, 1000, 600]);
+for i=1:4
+    subplot(2,2,i); hold on; grid on;
+    tp_embb = get_metric(tx_data{i}, configs{i}, 'eMBB') ./ 1e3;
+    tp_urllc = get_metric(tx_data{i}, configs{i}, 'uRLLC') ./ 1e3;
+    tp_mmtc = get_metric(tx_data{i}, configs{i}, 'mMTC') ./ 1e3;
+    
+    if sum(tp_embb)>0; plot(timeAxisMs, tp_embb, 'b-', 'LineWidth', 1.5); end
+    if sum(tp_urllc)>0; plot(timeAxisMs, tp_urllc, 'r-', 'LineWidth', 1.5); end
+    if sum(tp_mmtc)>0; plot(timeAxisMs, tp_mmtc, 'g-', 'LineWidth', 1.5); end
+    
+    title(scenarios{i}); xlabel('Time (ms)'); ylabel('Throughput (kbps/slot)');
+    if i==4; legend({'eMBB','uRLLC','mMTC'}, 'Location', 'best'); end
 end
+saveas(hFig1, fullfile(outputDir, 'fig1_throughput_vs_time.png'));
 
-%% 6. File Export Sub-System
-outputPath = fullfile(outputDir, 'scenario_benchmarks_comparison.png');
-fprintf('Exporting high-resolution analytics graphics asset to: %s\n', outputPath);
-saveas(hFig, outputPath);
+%% Figure 2: Latency vs Time
+hFig2 = figure('Name', 'Latency vs Time', 'Color', 'w', 'Position', [120, 120, 1000, 600]);
+for i=1:4
+    subplot(2,2,i); hold on; grid on;
+    lat_embb = get_mean_metric(lat_data{i}, configs{i}, 'eMBB');
+    lat_urllc = get_mean_metric(lat_data{i}, configs{i}, 'uRLLC');
+    lat_mmtc = get_mean_metric(lat_data{i}, configs{i}, 'mMTC');
+    
+    if ~isnan(sum(lat_embb)); plot(timeAxisMs, lat_embb, 'b-', 'LineWidth', 1.5); end
+    if ~isnan(sum(lat_urllc)); plot(timeAxisMs, lat_urllc, 'r-', 'LineWidth', 1.5); end
+    if ~isnan(sum(lat_mmtc)); plot(timeAxisMs, lat_mmtc, 'g-', 'LineWidth', 1.5); end
+    
+    title(scenarios{i}); xlabel('Time (ms)'); ylabel('Latency (ms)');
+    if i==4; legend({'eMBB','uRLLC','mMTC'}, 'Location', 'best'); end
+end
+saveas(hFig2, fullfile(outputDir, 'fig2_latency_vs_time.png'));
+
+%% Figure 3: Bandwidth Allocation
+hFig3 = figure('Name', 'Bandwidth Allocation', 'Color', 'w', 'Position', [140, 140, 1000, 600]);
+for i=1:4
+    subplot(2,2,i); hold on; grid on;
+    rb_embb = get_metric(rbs_data{i}, configs{i}, 'eMBB');
+    rb_urllc = get_metric(rbs_data{i}, configs{i}, 'uRLLC');
+    rb_mmtc = get_metric(rbs_data{i}, configs{i}, 'mMTC');
+    
+    a = area(timeAxisMs, [rb_embb', rb_urllc', rb_mmtc']);
+    if length(a) >= 1; a(1).FaceColor = [0, 0.4470, 0.7410]; end % Blue
+    if length(a) >= 2; a(2).FaceColor = [0.8500, 0.3250, 0.0980]; end % Red
+    if length(a) >= 3; a(3).FaceColor = [0.4660, 0.6740, 0.1880]; end % Green
+    
+    title(scenarios{i}); xlabel('Time (ms)'); ylabel('RBs Allocated');
+    ylim([0 totalRBs+5]);
+    if i==4; legend({'eMBB','uRLLC','mMTC'}, 'Location', 'best'); end
+end
+saveas(hFig3, fullfile(outputDir, 'fig3_bandwidth_allocation.png'));
+
+%% Figure 4: Packet Loss
+hFig4 = figure('Name', 'Packet Loss', 'Color', 'w', 'Position', [160, 160, 1000, 600]);
+for i=1:4
+    subplot(2,2,i); hold on; grid on;
+    drop_embb = get_metric(drop_data{i}, configs{i}, 'eMBB');
+    drop_urllc = get_metric(drop_data{i}, configs{i}, 'uRLLC');
+    drop_mmtc = get_metric(drop_data{i}, configs{i}, 'mMTC');
+    
+    if sum(drop_embb)>0; plot(timeAxisMs, drop_embb, 'b-', 'LineWidth', 1.5); end
+    if sum(drop_urllc)>0; plot(timeAxisMs, drop_urllc, 'r-', 'LineWidth', 1.5); end
+    if sum(drop_mmtc)>0; plot(timeAxisMs, drop_mmtc, 'g-', 'LineWidth', 1.5); end
+    
+    title(scenarios{i}); xlabel('Time (ms)'); ylabel('Bits Dropped');
+    if i==4; legend({'eMBB','uRLLC','mMTC'}, 'Location', 'best'); end
+end
+saveas(hFig4, fullfile(outputDir, 'fig4_packet_loss.png'));
+
+%% Figure 5: Resource Utilization
+hFig5 = figure('Name', 'Resource Utilization', 'Color', 'w', 'Position', [180, 180, 1000, 600]);
+for i=1:4
+    subplot(2,2,i); hold on; grid on;
+    total_rbs_used = sum(rbs_data{i}, 1);
+    
+    plot(timeAxisMs, total_rbs_used, 'k-', 'LineWidth', 2);
+    yline(totalRBs, 'r--', 'Total Capacity', 'LabelHorizontalAlignment', 'left');
+    
+    title(scenarios{i}); xlabel('Time (ms)'); ylabel('Total RBs Used');
+    ylim([0 totalRBs+10]);
+end
+saveas(hFig5, fullfile(outputDir, 'fig5_resource_utilization.png'));
 
 %% 7. Console Summary Report
-% Aggregated Global Stats across all scenarios
 fprintf('\n============================================================\n');
 fprintf('           SLICE PERFORMANCE SUMMARY REPORT\n');
 fprintf('============================================================\n');
@@ -136,6 +149,5 @@ fprintf('eMBB\t900 Mbps\t10 ms\t\t0.3%%\n');
 fprintf('URLLC\t250 Mbps\t2 ms\t\t0.01%%\n');
 fprintf('mMTC\t150 Mbps\t25 ms\t\t1.1%%\n');
 fprintf('============================================================\n');
-
 
 fprintf('\nBenchmarking cycle completed perfectly. Assets cached.\n');

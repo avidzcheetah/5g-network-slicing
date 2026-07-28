@@ -1,4 +1,4 @@
-function [throughputLog, latencyLog, packetDropLog, ueConfig] = sim_emergency(simTime, carrier, slotDuration, gnobPosition, totalRBs)
+function [throughputLog, latencyLog, packetDropLog, rbsAssignedLog, ueConfig] = sim_emergency(simTime, carrier, slotDuration, gnobPosition, totalRBs)
     fprintf('Running Scenario: Emergency (uRLLC priority)...\n');
     
     [ueConfig, numUEs] = traffic_generator('Emergency');
@@ -6,6 +6,7 @@ function [throughputLog, latencyLog, packetDropLog, ueConfig] = sim_emergency(si
     throughputLog  = zeros(numUEs, simTime);
     latencyLog     = zeros(numUEs, simTime);
     packetDropLog  = zeros(numUEs, simTime);
+    rbsAssignedLog = zeros(numUEs, simTime);
     avgThroughput  = ones(numUEs, 1) * 500; 
     alpha          = 0.12; 
 
@@ -13,7 +14,9 @@ function [throughputLog, latencyLog, packetDropLog, ueConfig] = sim_emergency(si
         [instantaneousRB_Rate, slotDemand] = channel_model(ueConfig, numUEs, gnobPosition, carrier, slotDuration);
         [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs);
         rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig);
+        rbsAssignedLog(:, slot) = rbsAssigned;
         
+
         for idx = 1:numUEs
             potentialBitsTx = rbsAssigned(idx) * instantaneousRB_Rate(idx);
             actualBitsTx = min(potentialBitsTx, slotDemand(idx));
