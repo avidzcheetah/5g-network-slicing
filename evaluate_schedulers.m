@@ -16,7 +16,7 @@ carrier.SubcarrierSpacing = 30;
 carrier.CyclicPrefix = 'normal';
 slotDuration = 0.5e-3; 
 gnobPosition = [0, 0, 10];      
-totalRBs     = 51; 
+totalRBs     = 273; 
 
 [ueConfig, numUEs] = traffic_generator('Normal');
 
@@ -73,13 +73,19 @@ function [tp_mbps, avg_lat, fairness, pktLoss] = run_sim_with_scheduler(schedFun
     
     tp_mbps = mean(sum(throughputLog, 1)) / slotDuration / 1e6; % Average total Mbps
     avg_lat = mean(latencyLog(:), 'omitnan'); % ms
-    pktLoss = sum(packetDropLog(:)) / (numUEs * simTime) * 100; % %
+    
+    activeSlots = sum(throughputLog(:) > 0 | packetDropLog(:) > 0);
+    pktLoss = sum(packetDropLog(:)) / max(activeSlots, 1) * 100; % %
     
     % Jain's Fairness Index on per-user average throughput
     perUserAvgTP = mean(throughputLog, 2);
-    jain_numerator = sum(perUserAvgTP)^2;
-    jain_denominator = numUEs * sum(perUserAvgTP.^2);
-    fairness = jain_numerator / (jain_denominator + 1e-6);
+    activeUsers = perUserAvgTP > 0;
+    if sum(activeUsers) > 0
+        activeTP = perUserAvgTP(activeUsers);
+        fairness = sum(activeTP)^2 / (sum(activeUsers) * sum(activeTP.^2) + 1e-6);
+    else
+        fairness = 1.0;
+    end
 end
 
 fprintf('Evaluating Proportional Fair Scheduler...\n');

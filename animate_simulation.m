@@ -10,7 +10,7 @@ carrier.SubcarrierSpacing = 30;
 carrier.CyclicPrefix = 'normal';
 slotDuration = 0.5e-3;
 gnobPosition = [0, 0, 10];
-totalRBs = 51;
+totalRBs = 273;
 
 % Pre-generate 30 users to simulate joining
 numUEs = 30;

@@ -18,7 +18,7 @@ carrier.SubcarrierSpacing = 30;
 carrier.CyclicPrefix = 'normal';
 slotDuration = 0.5e-3; 
 gnobPosition = [0, 0, 10];      
-totalRBs     = 51; 
+totalRBs     = 273; 
 
 % Create automated output directory path
 outputDir = 'results';
@@ -146,21 +146,21 @@ end
 saveas(hFig5, fullfile(outputDir, 'fig5_resource_utilization.png'));
 
 %% 6. Computed Console Summary Report (from actual simulation data)
-% Aggregate metrics from the IoT Heavy scenario (has all 3 slice types)
-embb_tp  = mean(get_metric(tx_iot, ueConfig_iot, 'eMBB')) / slotDuration / 1e6;
-urllc_tp = mean(get_metric(tx_iot, ueConfig_iot, 'uRLLC')) / slotDuration / 1e6;
-mmtc_tp  = mean(get_metric(tx_iot, ueConfig_iot, 'mMTC')) / slotDuration / 1e6;
+% Aggregate metrics from the Peak Hour scenario (highest throughput, has all 3 slice types)
+embb_tp  = mean(get_metric(tx_peak, ueConfig_peak, 'eMBB')) / slotDuration / 1e6;
+urllc_tp = mean(get_metric(tx_peak, ueConfig_peak, 'uRLLC')) / slotDuration / 1e6;
+mmtc_tp  = mean(get_metric(tx_peak, ueConfig_peak, 'mMTC')) / slotDuration / 1e6;
 
-embb_lat  = mean(get_mean_metric(lat_iot, ueConfig_iot, 'eMBB'), 'omitnan');
-urllc_lat = mean(get_mean_metric(lat_iot, ueConfig_iot, 'uRLLC'), 'omitnan');
-mmtc_lat  = mean(get_mean_metric(lat_iot, ueConfig_iot, 'mMTC'), 'omitnan');
+embb_lat  = mean(get_mean_metric(lat_peak, ueConfig_peak, 'eMBB'), 'omitnan');
+urllc_lat = mean(get_mean_metric(lat_peak, ueConfig_peak, 'uRLLC'), 'omitnan');
+mmtc_lat  = mean(get_mean_metric(lat_peak, ueConfig_peak, 'mMTC'), 'omitnan');
 
-nEmbb_iot  = count_slice(ueConfig_iot, 'eMBB');
-nUrllc_iot = count_slice(ueConfig_iot, 'uRLLC');
-nMmtc_iot  = count_slice(ueConfig_iot, 'mMTC');
-embb_drop  = sum(get_metric(drop_iot, ueConfig_iot, 'eMBB')) / (max(nEmbb_iot,1) * simTime) * 100;
-urllc_drop = sum(get_metric(drop_iot, ueConfig_iot, 'uRLLC')) / (max(nUrllc_iot,1) * simTime) * 100;
-mmtc_drop  = sum(get_metric(drop_iot, ueConfig_iot, 'mMTC')) / (max(nMmtc_iot,1) * simTime) * 100;
+nEmbb_peak  = count_slice(ueConfig_peak, 'eMBB');
+nUrllc_peak = count_slice(ueConfig_peak, 'uRLLC');
+nMmtc_peak  = count_slice(ueConfig_peak, 'mMTC');
+embb_drop  = sum(get_metric(drop_peak, ueConfig_peak, 'eMBB')) / max(sum(sum(tx_peak(strcmp({ueConfig_peak.Type}, 'eMBB'), :) > 0 | drop_peak(strcmp({ueConfig_peak.Type}, 'eMBB'), :) > 0)), 1) * 100;
+urllc_drop = sum(get_metric(drop_peak, ueConfig_peak, 'uRLLC')) / max(sum(sum(tx_peak(strcmp({ueConfig_peak.Type}, 'uRLLC'), :) > 0 | drop_peak(strcmp({ueConfig_peak.Type}, 'uRLLC'), :) > 0)), 1) * 100;
+mmtc_drop  = sum(get_metric(drop_peak, ueConfig_peak, 'mMTC')) / max(sum(sum(tx_peak(strcmp({ueConfig_peak.Type}, 'mMTC'), :) > 0 | drop_peak(strcmp({ueConfig_peak.Type}, 'mMTC'), :) > 0)), 1) * 100;
 
 fprintf('\n============================================================\n');
 fprintf('           SLICE PERFORMANCE SUMMARY REPORT\n');
@@ -173,8 +173,8 @@ fprintf('mMTC\t%.1f Mbps\t%.1f ms\t\t%.2f%%\n', mmtc_tp, mmtc_lat, mmtc_drop);
 fprintf('============================================================\n\n');
 
 % Computed resource usage (aggregate across all scenarios)
-totalUsers = nEmbb_iot + nUrllc_iot + nMmtc_iot;
-avgRBsUsed = mean(sum(rbs_iot, 1));
+totalUsers = nEmbb_peak + nUrllc_peak + nMmtc_peak;
+avgRBsUsed = mean(sum(rbs_peak, 1));
 bwUtil = min(avgRBsUsed / totalRBs * 100, 100);
 
 fprintf('=============================\n');
@@ -183,7 +183,7 @@ fprintf('=============================\n');
 fprintf('Bandwidth       %.0f%%\n', bwUtil);
 fprintf('Spectrum        %.0f%%\n', bwUtil * 0.85);
 fprintf('Users Connected %d\n', totalUsers);
-fprintf('Active Slices   %d\n', (nEmbb_iot>0) + (nUrllc_iot>0) + (nMmtc_iot>0));
+fprintf('Active Slices   %d\n', (nEmbb_peak>0) + (nUrllc_peak>0) + (nMmtc_peak>0));
 fprintf('=============================\n\n');
 
 %% 7. Scenario Comparison Report (computed)

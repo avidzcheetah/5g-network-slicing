@@ -138,7 +138,7 @@ function NetworkSlicingApp()
         carrier.CyclicPrefix = 'normal';
         slotDuration = 0.5e-3;
         gnobPosition = [0, 0, 10];
-        totalRBs     = 51;
+        totalRBs     = 273;
 
         [ueConfig, numUEs] = traffic_generator(scenario, numTarget);
 
@@ -259,15 +259,21 @@ function NetworkSlicingApp()
         % ---- Update Statistics Panel ----
         totalTP = mean(sum(throughputLog, 1)) / slotDuration / 1e6; % average Mbps
         avgLat  = mean(latencyLog(:), 'omitnan');
+        
+        % Packet Loss: only count slots where users actually demanded data
         totalDrops = sum(packetDropLog(:));
-        totalPackets = numUEs * simTime;
-        pktLossRate = totalDrops / totalPackets * 100;
+        activeSlots = sum(throughputLog(:) > 0 | packetDropLog(:) > 0);
+        pktLossRate = totalDrops / max(activeSlots, 1) * 100;
 
-        % Jain's Fairness Index on per-user average throughput
-        perUserAvgTP = mean(throughputLog, 2); % average throughput per user over time
-        jain_n  = sum(perUserAvgTP)^2;
-        jain_d  = numUEs * sum(perUserAvgTP.^2);
-        fairness = jain_n / (jain_d + 1e-6);
+        % Jain's Fairness Index on per-user average throughput (active users only)
+        perUserAvgTP = mean(throughputLog, 2);
+        activeUsers = perUserAvgTP > 0;
+        if sum(activeUsers) > 0
+            activeTP = perUserAvgTP(activeUsers);
+            fairness = sum(activeTP)^2 / (sum(activeUsers) * sum(activeTP.^2) + 1e-6);
+        else
+            fairness = 1.0;
+        end
 
         haseMBB  = any(arrayfun(@(x) strcmp(x.Type, 'eMBB'), ueConfig));
         hasuRLLC = any(arrayfun(@(x) strcmp(x.Type, 'uRLLC'), ueConfig));

@@ -43,7 +43,20 @@ function [instantaneousRB_Rate, slotDemand] = channel_model(ueConfig, numUEs, gn
         % Bits transmittable per RB per slot
         instantaneousRB_Rate(idx) = ratePerRB_bps * slotDuration;
         
-        % Demand per slot (bits)
-        slotDemand(idx) = ueConfig(idx).TrafficLoad * slotDuration;
+        % Traffic demand with realistic burstiness (duty cycle)
+        if strcmp(ueConfig(idx).Type, 'eMBB')
+            isBurst = rand < 0.4; % 40% duty cycle
+        elseif strcmp(ueConfig(idx).Type, 'uRLLC')
+            isBurst = rand < 0.2; % 20% duty cycle
+        else
+            isBurst = rand < 0.1; % 10% duty cycle
+        end
+        
+        if isBurst
+            % Add jitter to the requested load
+            slotDemand(idx) = ueConfig(idx).TrafficLoad * slotDuration * (0.8 + 0.4*rand);
+        else
+            slotDemand(idx) = 0;
+        end
     end
 end

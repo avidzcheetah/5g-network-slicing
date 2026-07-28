@@ -9,7 +9,7 @@ carrier.CyclicPrefix = 'normal';
 
 slotDuration = 0.5e-3; 
 gnobPosition = [0, 0, 10];      
-totalRBs     = 51; 
+totalRBs     = 273; 
 
 % Instantiate Traffic Profiles via Generator Function
 [ueConfig, numUEs] = traffic_generator();

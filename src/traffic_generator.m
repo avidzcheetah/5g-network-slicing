@@ -50,17 +50,20 @@ function [ueConfig, numUEs] = traffic_generator(scenario, numUEs_target)
         % Default hardcoded scenarios
         switch scenario
             case 'Normal'
-                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [50, 0, 1.5],   'TrafficLoad', 50e6);
-                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-60, 20, 1.5], 'TrafficLoad', 40e6);
-                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [10, 10, 1.5],  'TrafficLoad', 2e6);
-                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [0, -15, 1.5],  'TrafficLoad', 1.5e6);
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [50, 0, 1.5],   'TrafficLoad', 150e6);
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-60, 20, 1.5], 'TrafficLoad', 140e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [10, 10, 1.5],  'TrafficLoad', 12e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [0, -15, 1.5],  'TrafficLoad', 15e6);
+                ueConfig(end+1) = struct('Type', 'mMTC',  'Position', [-20, 30, 1.5], 'TrafficLoad', 2.5e6);
+                ueConfig(end+1) = struct('Type', 'mMTC',  'Position', [40, -10, 1.5], 'TrafficLoad', 2.5e6);
                 
             case 'PeakHour'
-                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [30, 10, 1.5],  'TrafficLoad', 150e6);
-                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-40, -20, 1.5],'TrafficLoad', 200e6);
-                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [10, 50, 1.5],  'TrafficLoad', 180e6);
-                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-10, 40, 1.5], 'TrafficLoad', 120e6);
-                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [5, 5, 1.5],    'TrafficLoad', 2e6);
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [30, 10, 1.5],  'TrafficLoad', 250e6);
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-40, -20, 1.5],'TrafficLoad', 300e6);
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [10, 50, 1.5],  'TrafficLoad', 280e6);
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-10, 40, 1.5], 'TrafficLoad', 220e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [5, 5, 1.5],    'TrafficLoad', 12e6);
+                ueConfig(end+1) = struct('Type', 'mMTC',  'Position', [-20, -30, 1.5],'TrafficLoad', 5e6);
                 
             case 'Emergency'
                 ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [80, 80, 1.5],  'TrafficLoad', 20e6);
