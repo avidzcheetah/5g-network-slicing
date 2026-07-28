@@ -4,6 +4,10 @@
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![Status](https://img.shields.io/badge/Status-Production_Ready-brightgreen)
 
+<p align="center">
+  <img src="results/network_animation.gif" alt="5G Network Slicing Simulator Animation">
+</p>
+
 ## Overview
 
 A comprehensive 5G NR physical-layer simulation framework in MATLAB that implements dynamic network slicing, QoS-aware resource allocation, and multi-algorithm scheduling evaluation. The project models three 3GPP-defined slice types — **Enhanced Mobile Broadband (eMBB)**, **Ultra-Reliable Low Latency Communications (uRLLC)**, and **Massive Machine-Type Communications (mMTC)** — under four realistic traffic scenarios, with strict priority-based congestion management and automated analytics.
@@ -17,8 +21,6 @@ To ground the metrics in physical reality, the simulator is configured with the 
 - **Path Loss Model**: 3GPP UMi NLOS with thermal noise (-174 dBm/Hz) and Rayleigh fast fading.
 - **Latency Model**: Includes fixed processing delay (0.3-0.7ms) + congestion-scaled queueing delay per slice type.
 - **Slot Duration**: 0.5 ms (30 kHz Subcarrier Spacing / Numerology 1).
-
-![Network Animation](results/network_animation.gif)
 
 ---
 
