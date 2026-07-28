@@ -6,13 +6,13 @@
 
 ## Overview
 
-A comprehensive 5G NR physical-layer simulation framework in MATLAB that implements dynamic network slicing, QoS-aware resource allocation, and multi-algorithm scheduling evaluation. The project models three 3GPP-defined slice types — **eMBB**, **uRLLC**, and **mMTC** — under four realistic traffic scenarios, with strict priority-based congestion management and automated analytics.
+A comprehensive 5G NR physical-layer simulation framework in MATLAB that implements dynamic network slicing, QoS-aware resource allocation, and multi-algorithm scheduling evaluation. The project models three 3GPP-defined slice types — **Enhanced Mobile Broadband (eMBB)**, **Ultra-Reliable Low Latency Communications (uRLLC)**, and **Massive Machine-Type Communications (mMTC)** — under four realistic traffic scenarios, with strict priority-based congestion management and automated analytics.
 
 This simulator goes beyond a simple implementation: it features an **interactive GUI**, **animated visualizations**, **automatic PDF report generation**, and a **multi-algorithm academic evaluation** comparing Round Robin, Strict Priority, Weighted Fair Queuing, and Proportional Fair scheduling.
 
 ### Simulation Assumptions & Scale
 To ground the metrics in physical reality, the simulator is configured with the following baseline assumptions:
-- **Spectrum & Bandwidth**: 100 MHz Bandwidth in Sub-6 GHz (FR1) corresponding to **273 Resource Blocks (RBs)** per slot (3GPP standard).
+- **Spectrum & Bandwidth**: 100 MHz Bandwidth in Sub-6 GHz (FR1) corresponding to **273 Physical Resource Blocks (PRBs)** per slot (3GPP standard).
 - **Traffic Load**: Cell aggregate capacity up to ~1 Gbps. eMBB users burst at 100-300 Mbps; uRLLC at 5-15 Mbps; mMTC at <5 Mbps.
 - **Path Loss Model**: 3GPP UMi NLOS with thermal noise (-174 dBm/Hz) and Rayleigh fast fading.
 - **Latency Model**: Includes fixed processing delay (0.3-0.7ms) + congestion-scaled queueing delay per slice type.

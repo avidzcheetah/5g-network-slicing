@@ -1,5 +1,8 @@
-function [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs, instantaneousRB_Rate)
+function [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs, instantaneousRB_Rate, schedAlgo)
     % QoS-aware dynamic slicer with minimum slice guarantees
+    if nargin < 5
+        schedAlgo = 'Priority';
+    end
     
     embbDemandRBs  = 0;
     urllcDemandRBs = 0;
@@ -31,19 +34,36 @@ function [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slo
     reservedRBs = minRBsPerSlice * numActiveSlices;
     allocatableRBs = max(totalRBs - reservedRBs, 0);
     
-    % STRICT QOS PRIORITY on the allocatable pool
-    rbsRemaining = allocatableRBs;
-    
-    % Priority 1: uRLLC (Lowest Latency, Highest Priority)
-    urllcRBsPool = min(urllcDemandRBs, rbsRemaining);
-    rbsRemaining = rbsRemaining - urllcRBsPool;
-    
-    % Priority 2: mMTC (Thousands of Devices, Shares remainder)
-    mmtcRBsPool = min(mmtcDemandRBs, rbsRemaining);
-    rbsRemaining = rbsRemaining - mmtcRBsPool;
-    
-    % Priority 3: eMBB (Best Effort sponge — gets all leftovers)
-    embbRBsPool = rbsRemaining;
+    if strcmp(schedAlgo, 'Proportional Fair') || strcmp(schedAlgo, 'pf_scheduler')
+        % Proportional Fair: Weighted sharing to prevent eMBB from entirely consuming the cell
+        % Give URLLC and mMTC an artificially higher weight so they get meaningful PRB allocations
+        w_embb = 1;
+        w_urllc = 8;
+        w_mmtc = 5;
+        
+        weighted_embb = embbDemandRBs * w_embb;
+        weighted_urllc = urllcDemandRBs * w_urllc;
+        weighted_mmtc = mmtcDemandRBs * w_mmtc;
+        total_weight = weighted_embb + weighted_urllc + weighted_mmtc + 1e-6;
+        
+        embbRBsPool = floor(allocatableRBs * (weighted_embb / total_weight));
+        urllcRBsPool = floor(allocatableRBs * (weighted_urllc / total_weight));
+        mmtcRBsPool = allocatableRBs - embbRBsPool - urllcRBsPool;
+    else
+        % STRICT QOS PRIORITY on the allocatable pool
+        rbsRemaining = allocatableRBs;
+        
+        % Priority 1: uRLLC (Lowest Latency, Highest Priority)
+        urllcRBsPool = min(urllcDemandRBs, rbsRemaining);
+        rbsRemaining = rbsRemaining - urllcRBsPool;
+        
+        % Priority 2: mMTC (Thousands of Devices, Shares remainder)
+        mmtcRBsPool = min(mmtcDemandRBs, rbsRemaining);
+        rbsRemaining = rbsRemaining - mmtcRBsPool;
+        
+        % Priority 3: eMBB (Best Effort sponge — gets all leftovers)
+        embbRBsPool = rbsRemaining;
+    end
     
     % Add guaranteed minimums back to each active slice
     if haseMBB;  embbRBsPool  = embbRBsPool  + minRBsPerSlice; end

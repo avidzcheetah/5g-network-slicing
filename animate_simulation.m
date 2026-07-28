@@ -79,7 +79,7 @@ for slot = 1:simTime
     numActive = activeUsersCount;
     
     [instantaneousRB_Rate, slotDemand] = channel_model(currentUEConfig, numActive, gnobPosition, carrier, slotDuration);
-    [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(currentUEConfig, slotDemand, totalRBs, instantaneousRB_Rate);
+    [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(currentUEConfig, slotDemand, totalRBs, instantaneousRB_Rate, 'Proportional Fair');
     rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput(1:numActive), embbRBsPool, urllcRBsPool, mmtcRBsPool, numActive, currentUEConfig, slotDemand);
     
     % Update throughput arrays (convert bits/slot -> Mbps)
@@ -144,7 +144,7 @@ for slot = 1:simTime
     ueConfig(1:numActive) = currentUEConfig; % Save positions for next frame
     
     xlim(axMap, [-500 500]); ylim(axMap, [-500 500]);
-    title(axMap, sprintf('Network Map\nActive Users: %d | Time: %.1f ms\nScheduler: Proportional Fair', numActive, slot*slotDuration*1000));
+    title(axMap, sprintf('Network Map\nActive Users: %d | Frame: %d / %d\nElapsed Time: %.1f ms | Scheduler: PF', numActive, slot, simTime, slot*slotDuration*1000));
     
     % 2. Update Bar
     cla(axBar);
@@ -155,11 +155,11 @@ for slot = 1:simTime
     b.CData(3,:) = [0, 1, 0];
     set(axBar, 'XTick', 1:3, 'XTickLabel', {'eMBB', 'URLLC', 'mMTC'});
     ylim(axBar, [0 totalRBs*1.2]);
-    ylabel(axBar, 'Allocated RBs');
-    title(axBar, 'Dynamic Slice Resizing');
-    text(axBar, 1, embbRBsPool + 10, sprintf('%d RB', embbRBsPool), 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
-    text(axBar, 2, urllcRBsPool + 10, sprintf('%d RB', urllcRBsPool), 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
-    text(axBar, 3, mmtcRBsPool + 10, sprintf('%d RB', mmtcRBsPool), 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+    ylabel(axBar, 'Allocated PRBs');
+    title(axBar, 'Dynamic PRB Allocation');
+    text(axBar, 1, embbRBsPool + 10, sprintf('%d PRB', embbRBsPool), 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+    text(axBar, 2, urllcRBsPool + 10, sprintf('%d PRB', urllcRBsPool), 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
+    text(axBar, 3, mmtcRBsPool + 10, sprintf('%d PRB', mmtcRBsPool), 'HorizontalAlignment', 'center', 'FontWeight', 'bold');
     
     % 3. Update Lines (Mbps)
     cla(axLineE); cla(axLineU); cla(axLineM);
