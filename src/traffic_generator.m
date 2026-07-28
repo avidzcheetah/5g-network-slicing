@@ -1,44 +1,83 @@
-function [ueConfig, numUEs] = traffic_generator(scenario)
+function [ueConfig, numUEs] = traffic_generator(scenario, numUEs_target)
     if nargin < 1
         scenario = 'Normal';
+    end
+    if nargin < 2
+        numUEs_target = 0; % 0 means use default hardcoded scenario
     end
     
     ueConfig = struct('Type', {}, 'Position', {}, 'TrafficLoad', {});
     
-    switch scenario
-        case 'Normal'
-            % Normal Traffic: Standard mix of eMBB and uRLLC
-            ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [50, 0, 1.5],   'TrafficLoad', 50e6);
-            ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-60, 20, 1.5], 'TrafficLoad', 40e6);
-            ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [10, 10, 1.5],  'TrafficLoad', 2e6);
-            ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [0, -15, 1.5],  'TrafficLoad', 1.5e6);
-            
-        case 'PeakHour'
-            % Peak Hour: High density of eMBB users with massive throughput demand
-            ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [30, 10, 1.5],  'TrafficLoad', 150e6);
-            ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-40, -20, 1.5],'TrafficLoad', 200e6);
-            ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [10, 50, 1.5],  'TrafficLoad', 180e6);
-            ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-10, 40, 1.5], 'TrafficLoad', 120e6);
-            ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [5, 5, 1.5],    'TrafficLoad', 2e6);
-            
-        case 'Emergency'
-            % Emergency: Surge in uRLLC users needing ultra-low latency and immediate bandwidth
-            ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [80, 80, 1.5],  'TrafficLoad', 20e6);
-            ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [10, 10, 1.5],  'TrafficLoad', 5e6);
-            ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [-10, 15, 1.5], 'TrafficLoad', 8e6);
-            ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [0, 20, 1.5],   'TrafficLoad', 6e6);
-            ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [5, -5, 1.5],   'TrafficLoad', 10e6);
-            
-        case 'IoTHeavy'
-            % IoT Heavy: Dozens of low-bandwidth mMTC (IoT) devices
-            ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [50, 0, 1.5],   'TrafficLoad', 40e6);
-            ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [10, 10, 1.5],  'TrafficLoad', 1.5e6);
-            
-            % Generate 15 IoT devices scattered around
-            for i = 1:15
-                pos = [(rand-0.5)*200, (rand-0.5)*200, 1.5]; % random position within 100m
-                ueConfig(end+1) = struct('Type', 'mMTC', 'Position', pos, 'TrafficLoad', 0.5e6); % 500kbps per IoT
+    % If a custom target is provided, generate random users based on scenario probability
+    if numUEs_target > 0
+        for i = 1:numUEs_target
+            r = rand;
+            pos = [(rand-0.5)*200, (rand-0.5)*200, 1.5]; % random position within 100m
+            switch scenario
+                case 'Normal'
+                    % 70% eMBB, 30% uRLLC
+                    if r < 0.7
+                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', 40e6 + rand*20e6);
+                    else
+                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', 1.5e6 + rand*1e6);
+                    end
+                case 'PeakHour'
+                    % 90% eMBB (high load), 10% uRLLC
+                    if r < 0.9
+                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', 150e6 + rand*50e6);
+                    else
+                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', 2e6);
+                    end
+                case 'Emergency'
+                    % 20% eMBB, 80% uRLLC
+                    if r < 0.2
+                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', 20e6);
+                    else
+                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', 6e6 + rand*4e6);
+                    end
+                case 'IoTHeavy'
+                    % 10% eMBB, 5% uRLLC, 85% mMTC
+                    if r < 0.10
+                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', 40e6);
+                    elseif r < 0.15
+                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', 1.5e6);
+                    else
+                        ueConfig(end+1) = struct('Type', 'mMTC', 'Position', pos, 'TrafficLoad', 0.5e6);
+                    end
             end
+        end
+    else
+        % Default hardcoded scenarios
+        switch scenario
+            case 'Normal'
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [50, 0, 1.5],   'TrafficLoad', 50e6);
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-60, 20, 1.5], 'TrafficLoad', 40e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [10, 10, 1.5],  'TrafficLoad', 2e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [0, -15, 1.5],  'TrafficLoad', 1.5e6);
+                
+            case 'PeakHour'
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [30, 10, 1.5],  'TrafficLoad', 150e6);
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-40, -20, 1.5],'TrafficLoad', 200e6);
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [10, 50, 1.5],  'TrafficLoad', 180e6);
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [-10, 40, 1.5], 'TrafficLoad', 120e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [5, 5, 1.5],    'TrafficLoad', 2e6);
+                
+            case 'Emergency'
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [80, 80, 1.5],  'TrafficLoad', 20e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [10, 10, 1.5],  'TrafficLoad', 5e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [-10, 15, 1.5], 'TrafficLoad', 8e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [0, 20, 1.5],   'TrafficLoad', 6e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [5, -5, 1.5],   'TrafficLoad', 10e6);
+                
+            case 'IoTHeavy'
+                ueConfig(end+1) = struct('Type', 'eMBB',  'Position', [50, 0, 1.5],   'TrafficLoad', 40e6);
+                ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', [10, 10, 1.5],  'TrafficLoad', 1.5e6);
+                
+                for i = 1:15
+                    pos = [(rand-0.5)*200, (rand-0.5)*200, 1.5];
+                    ueConfig(end+1) = struct('Type', 'mMTC', 'Position', pos, 'TrafficLoad', 0.5e6);
+                end
+        end
     end
 
     numUEs = length(ueConfig);
