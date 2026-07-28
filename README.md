@@ -225,6 +225,15 @@ The simulator enforces a strict, realistic QoS hierarchy during network congesti
 
 ## Sample Output
 
+### Visualizations
+The simulator automatically generates high-resolution diagnostic graphs for deep analysis:
+
+![Throughput vs Time](results/fig1_throughput_vs_time.png)
+![Latency vs Time](results/fig2_latency_vs_time.png)
+![Bandwidth Allocation](results/fig3_bandwidth_allocation.png)
+![Packet Loss Rate](results/fig4_packet_loss.png)
+![Scenario Comparison](results/scenario_benchmarks_comparison.png)
+
 ### Performance Summary
 ```
 ============================================================
