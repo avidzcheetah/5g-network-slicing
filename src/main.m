@@ -11,8 +11,6 @@ slotDuration = 0.5e-3;
 gnobPosition = [0, 0, 10];      
 totalRBs     = 51; 
 
-% Slice Allocation boundaries are now calculated dynamically within the simulation loop
-
 % Instantiate Traffic Profiles via Generator Function
 [ueConfig, numUEs] = traffic_generator();
 
@@ -44,13 +42,35 @@ for slot = 1:simTime
         % Move historical average performance metric forward
         avgThroughput(idx) = (1 - alpha) * avgThroughput(idx) + alpha * actualBitsTx;
         
-        % Compute network delay proxies
-        if rbsAssigned(idx) == 0
-            latencyLog(idx, slot) = slotDuration * 1000 * 4; 
-            packetDropLog(idx, slot) = slotDemand(idx) * 0.05; 
+        % Realistic latency model
+        processingDelay = 0.3 + rand * 0.4;
+        
+        if rbsAssigned(idx) == 0 || slotDemand(idx) == 0
+            if strcmp(ueConfig(idx).Type, 'uRLLC')
+                latencyLog(idx, slot) = 5 + rand * 3;
+            elseif strcmp(ueConfig(idx).Type, 'eMBB')
+                latencyLog(idx, slot) = 15 + rand * 10;
+            else
+                latencyLog(idx, slot) = 20 + rand * 30;
+            end
+            if slotDemand(idx) > 0
+                packetDropLog(idx, slot) = 1;
+            end
         else
-            satisfactionRatio = actualBitsTx / slotDemand(idx);
-            latencyLog(idx, slot) = (slotDuration * 1000) + ((1 - satisfactionRatio) * 5);
+            satisfactionRatio = actualBitsTx / max(slotDemand(idx), 1e-9);
+            queueingDelay = (1 - satisfactionRatio) * 8 * (1 + rand * 0.5);
+            
+            if strcmp(ueConfig(idx).Type, 'uRLLC')
+                latencyLog(idx, slot) = processingDelay + 0.2 + queueingDelay * 0.3;
+            elseif strcmp(ueConfig(idx).Type, 'eMBB')
+                latencyLog(idx, slot) = processingDelay + slotDuration*1000 + queueingDelay;
+            else
+                latencyLog(idx, slot) = processingDelay + slotDuration*1000*2 + queueingDelay * 1.5;
+            end
+            
+            if satisfactionRatio < 0.5
+                packetDropLog(idx, slot) = 1;
+            end
         end
     end
 end

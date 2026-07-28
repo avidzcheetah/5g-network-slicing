@@ -1,10 +1,11 @@
 function [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs, instantaneousRB_Rate)
-    % Initialize true RB demand for each slice
-    embbDemandRBs = 0;
-    urllcDemandRBs = 0;
-    mmtcDemandRBs = 0;
+    % QoS-aware dynamic slicer with minimum slice guarantees
     
-    % Calculate how many RBs each slice actually needs
+    embbDemandRBs  = 0;
+    urllcDemandRBs = 0;
+    mmtcDemandRBs  = 0;
+    haseMBB = false; hasuRLLC = false; hasmMTC = false;
+    
     for idx = 1:length(ueConfig)
         if instantaneousRB_Rate(idx) > 0
             requiredRBs = ceil(slotDemand(idx) / instantaneousRB_Rate(idx));
@@ -14,28 +15,38 @@ function [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slo
         
         if strcmp(ueConfig(idx).Type, 'eMBB')
             embbDemandRBs = embbDemandRBs + requiredRBs;
+            haseMBB = true;
         elseif strcmp(ueConfig(idx).Type, 'uRLLC')
             urllcDemandRBs = urllcDemandRBs + requiredRBs;
+            hasuRLLC = true;
         elseif strcmp(ueConfig(idx).Type, 'mMTC')
             mmtcDemandRBs = mmtcDemandRBs + requiredRBs;
+            hasmMTC = true;
         end
     end
     
-    % STRICT QOS PRIORITY MANAGEMENT
-    rbsRemaining = totalRBs;
+    % Minimum guaranteed RBs per active slice (prevents total starvation)
+    minRBsPerSlice = 3;
+    numActiveSlices = haseMBB + hasuRLLC + hasmMTC;
+    reservedRBs = minRBsPerSlice * numActiveSlices;
+    allocatableRBs = max(totalRBs - reservedRBs, 0);
+    
+    % STRICT QOS PRIORITY on the allocatable pool
+    rbsRemaining = allocatableRBs;
     
     % Priority 1: uRLLC (Lowest Latency, Highest Priority)
-    % uRLLC gets exactly what it needs, up to the total available system bandwidth.
     urllcRBsPool = min(urllcDemandRBs, rbsRemaining);
     rbsRemaining = rbsRemaining - urllcRBsPool;
     
     % Priority 2: mMTC (Thousands of Devices, Shares remainder)
-    % mMTC takes what it needs from the remaining pool.
     mmtcRBsPool = min(mmtcDemandRBs, rbsRemaining);
     rbsRemaining = rbsRemaining - mmtcRBsPool;
     
-    % Priority 3: eMBB (Highest Throughput, Best Effort)
-    % eMBB acts as a sponge. It gets 100% of whatever is left. During congestion,
-    % eMBB loses bandwidth to protect uRLLC and mMTC.
+    % Priority 3: eMBB (Best Effort sponge — gets all leftovers)
     embbRBsPool = rbsRemaining;
+    
+    % Add guaranteed minimums back to each active slice
+    if haseMBB;  embbRBsPool  = embbRBsPool  + minRBsPerSlice; end
+    if hasuRLLC; urllcRBsPool = urllcRBsPool + minRBsPerSlice; end
+    if hasmMTC;  mmtcRBsPool  = mmtcRBsPool  + minRBsPerSlice; end
 end

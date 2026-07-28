@@ -15,21 +15,41 @@ function [throughputLog, latencyLog, packetDropLog, rbsAssignedLog, ueConfig] = 
         [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs, instantaneousRB_Rate);
         rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig);
         rbsAssignedLog(:, slot) = rbsAssigned;
-        
 
         for idx = 1:numUEs
             potentialBitsTx = rbsAssigned(idx) * instantaneousRB_Rate(idx);
             actualBitsTx = min(potentialBitsTx, slotDemand(idx));
             throughputLog(idx, slot) = actualBitsTx;
-            
             avgThroughput(idx) = (1 - alpha) * avgThroughput(idx) + alpha * actualBitsTx;
             
-            if rbsAssigned(idx) == 0
-                latencyLog(idx, slot) = slotDuration * 1000 * 6; % Increased buffer penalty
-                packetDropLog(idx, slot) = slotDemand(idx) * 0.15;
+            processingDelay = 0.3 + rand * 0.4;
+            
+            if rbsAssigned(idx) == 0 || slotDemand(idx) == 0
+                if strcmp(ueConfig(idx).Type, 'uRLLC')
+                    latencyLog(idx, slot) = 5 + rand * 3;
+                elseif strcmp(ueConfig(idx).Type, 'eMBB')
+                    latencyLog(idx, slot) = 15 + rand * 10;
+                else
+                    latencyLog(idx, slot) = 20 + rand * 30;
+                end
+                if slotDemand(idx) > 0
+                    packetDropLog(idx, slot) = 1;
+                end
             else
-                satisfactionRatio = actualBitsTx / slotDemand(idx);
-                latencyLog(idx, slot) = (slotDuration * 1000) + ((1 - satisfactionRatio) * 12);
+                satisfactionRatio = actualBitsTx / max(slotDemand(idx), 1e-9);
+                queueingDelay = (1 - satisfactionRatio) * 8 * (1 + rand * 0.5);
+                
+                if strcmp(ueConfig(idx).Type, 'uRLLC')
+                    latencyLog(idx, slot) = processingDelay + 0.2 + queueingDelay * 0.3;
+                elseif strcmp(ueConfig(idx).Type, 'eMBB')
+                    latencyLog(idx, slot) = processingDelay + slotDuration*1000 + queueingDelay;
+                else
+                    latencyLog(idx, slot) = processingDelay + slotDuration*1000*2 + queueingDelay * 1.5;
+                end
+                
+                if satisfactionRatio < 0.5
+                    packetDropLog(idx, slot) = 1;
+                end
             end
         end
     end

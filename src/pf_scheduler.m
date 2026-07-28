@@ -1,38 +1,48 @@
 function rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig)
-    % Calculate Proportional Fair priority metric for all users
-    pfPriority = instantaneousRB_Rate ./ avgThroughput;
+    % Proportional Fair scheduler: distributes RBs proportionally to PF metric
+    % PF metric = instantaneous_rate / average_throughput (favors starved users)
+    
+    pfPriority = instantaneousRB_Rate ./ (avgThroughput + 1e-6);
     rbsAssigned = zeros(numUEs, 1);
 
-    % Find users by slice type
-    embbIdx = []; urllcIdx = []; mmtcIdx = [];
-    for i = 1:numUEs
-        if strcmp(ueConfig(i).Type, 'eMBB')
-            embbIdx = [embbIdx, i];
-        elseif strcmp(ueConfig(i).Type, 'uRLLC')
-            urllcIdx = [urllcIdx, i];
-        elseif strcmp(ueConfig(i).Type, 'mMTC')
-            mmtcIdx = [mmtcIdx, i];
+    % Group users by slice type
+    embbIdx  = find(arrayfun(@(x) strcmp(x.Type, 'eMBB'), ueConfig));
+    urllcIdx = find(arrayfun(@(x) strcmp(x.Type, 'uRLLC'), ueConfig));
+    mmtcIdx  = find(arrayfun(@(x) strcmp(x.Type, 'mMTC'), ueConfig));
+
+    % Distribute RBs within each slice pool
+    allocate_slice(embbIdx,  embbRBsPool);
+    allocate_slice(urllcIdx, urllcRBsPool);
+    allocate_slice(mmtcIdx,  mmtcRBsPool);
+
+    function allocate_slice(indices, pool)
+        if isempty(indices) || pool <= 0
+            return;
         end
-    end
-
-    % Allocate eMBB RBs to the eMBB user with the highest priority
-    if ~isempty(embbIdx)
-        [~, localMaxId] = max(pfPriority(embbIdx));
-        maxId = embbIdx(localMaxId);
-        rbsAssigned(maxId) = embbRBsPool;
-    end
-
-    % Allocate uRLLC RBs to the uRLLC user with the highest priority
-    if ~isempty(urllcIdx)
-        [~, localMaxId] = max(pfPriority(urllcIdx));
-        maxId = urllcIdx(localMaxId);
-        rbsAssigned(maxId) = urllcRBsPool;
-    end
-
-    % Allocate mMTC RBs to the mMTC user with the highest priority
-    if ~isempty(mmtcIdx)
-        [~, localMaxId] = max(pfPriority(mmtcIdx));
-        maxId = mmtcIdx(localMaxId);
-        rbsAssigned(maxId) = mmtcRBsPool;
+        priorities = pfPriority(indices);
+        totalPri = sum(priorities);
+        
+        if totalPri == 0
+            % Equal distribution fallback
+            base = floor(pool / length(indices));
+            rbsAssigned(indices) = base;
+            leftover = pool - base * length(indices);
+            for j = 1:leftover
+                rbsAssigned(indices(j)) = rbsAssigned(indices(j)) + 1;
+            end
+        else
+            % Proportional distribution based on PF metric
+            shares = priorities / totalPri;
+            for j = 1:length(indices)
+                rbsAssigned(indices(j)) = floor(pool * shares(j));
+            end
+            % Distribute leftover RBs to highest-priority users
+            assigned = sum(rbsAssigned(indices));
+            leftover = real(round(pool - assigned));
+            [~, sortIdx] = sort(shares, 'descend');
+            for j = 1:leftover
+                rbsAssigned(indices(sortIdx(j))) = rbsAssigned(indices(sortIdx(j))) + 1;
+            end
+        end
     end
 end

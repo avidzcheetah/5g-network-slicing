@@ -47,7 +47,7 @@ axMap = subplot(2,2,1); hold on; grid on; title('Network Map');
 axBar = subplot(2,2,2); hold on; grid on; title('Dynamic Bandwidth Slicing');
 axLine = subplot(2,2,[3 4]); hold on; grid on; title('Live Throughput');
 
-% Preallocate histories
+% Preallocate histories (in Mbps)
 tpHistory_eMBB = zeros(1, simTime);
 tpHistory_uRLLC = zeros(1, simTime);
 tpHistory_mMTC = zeros(1, simTime);
@@ -73,7 +73,7 @@ for slot = 1:simTime
     [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(currentUEConfig, slotDemand, totalRBs, instantaneousRB_Rate);
     rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput(1:numActive), embbRBsPool, urllcRBsPool, mmtcRBsPool, numActive, currentUEConfig);
     
-    % Update throughput arrays
+    % Update throughput arrays (convert bits/slot -> Mbps)
     tp_embb = 0; tp_urllc = 0; tp_mmtc = 0;
     
     for idx = 1:numActive
@@ -82,18 +82,21 @@ for slot = 1:simTime
         
         avgThroughput(idx) = (1 - alpha) * avgThroughput(idx) + alpha * actualBitsTx;
         
+        % Convert to Mbps for display
+        tp_mbps = actualBitsTx / slotDuration / 1e6;
+        
         if strcmp(currentUEConfig(idx).Type, 'eMBB')
-            tp_embb = tp_embb + actualBitsTx;
+            tp_embb = tp_embb + tp_mbps;
         elseif strcmp(currentUEConfig(idx).Type, 'uRLLC')
-            tp_urllc = tp_urllc + actualBitsTx;
+            tp_urllc = tp_urllc + tp_mbps;
         else
-            tp_mmtc = tp_mmtc + actualBitsTx;
+            tp_mmtc = tp_mmtc + tp_mbps;
         end
     end
     
-    tpHistory_eMBB(slot) = tp_embb / 1e3;
-    tpHistory_uRLLC(slot) = tp_urllc / 1e3;
-    tpHistory_mMTC(slot) = tp_mmtc / 1e3;
+    tpHistory_eMBB(slot) = tp_embb;
+    tpHistory_uRLLC(slot) = tp_urllc;
+    tpHistory_mMTC(slot) = tp_mmtc;
     
     % ==== DRAW GRAPHICS ====
     % 1. Update Map
@@ -124,15 +127,15 @@ for slot = 1:simTime
     ylabel(axBar, 'Allocated RBs');
     title(axBar, 'Dynamic Slice Resizing');
     
-    % 3. Update Line
+    % 3. Update Line (Mbps)
     cla(axLine);
     plot(axLine, timeAxis(1:slot), tpHistory_eMBB(1:slot), 'b-', 'LineWidth', 2);
     plot(axLine, timeAxis(1:slot), tpHistory_uRLLC(1:slot), 'r-', 'LineWidth', 2);
     plot(axLine, timeAxis(1:slot), tpHistory_mMTC(1:slot), 'g-', 'LineWidth', 2);
     xlim(axLine, [0 simTime*slotDuration*1000]);
-    ylim(axLine, [0 max([max(tpHistory_eMBB), max(tpHistory_uRLLC), max(tpHistory_mMTC), 100])+50]);
+    ylim(axLine, [0 max([max(tpHistory_eMBB), max(tpHistory_uRLLC), max(tpHistory_mMTC), 10])*1.2]);
     xlabel(axLine, 'Time (ms)');
-    ylabel(axLine, 'Throughput (kbps)');
+    ylabel(axLine, 'Throughput (Mbps)');
     title(axLine, 'Live Results Updating');
     legend(axLine, {'eMBB', 'uRLLC', 'mMTC'}, 'Location', 'northwest');
     

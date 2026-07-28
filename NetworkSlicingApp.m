@@ -80,16 +80,19 @@ function NetworkSlicingApp()
     lblFairness = uilabel(statsPnl, 'Text', 'Jain Fairness: --', ...
         'Position', [15 190 230 22], ...
         'FontColor', [0.8 0.9 1.0], 'FontSize', 12);
-    lblActiveSlices = uilabel(statsPnl, 'Text', 'Active Slices: --', ...
+    lblPacketLoss = uilabel(statsPnl, 'Text', 'Packet Loss: --', ...
         'Position', [15 160 230 22], ...
         'FontColor', [0.8 0.9 1.0], 'FontSize', 12);
-    lblUsersConnected = uilabel(statsPnl, 'Text', 'Users Connected: --', ...
+    lblActiveSlices = uilabel(statsPnl, 'Text', 'Active Slices: --', ...
         'Position', [15 130 230 22], ...
+        'FontColor', [0.8 0.9 1.0], 'FontSize', 12);
+    lblUsersConnected = uilabel(statsPnl, 'Text', 'Users Connected: --', ...
+        'Position', [15 100 230 22], ...
         'FontColor', [0.8 0.9 1.0], 'FontSize', 12);
 
     % --- Graph Axes (right area, 2x2 grid) ---
     axTP = uiaxes(fig, 'Position', [310 410 370 290]);
-    title(axTP, 'Throughput vs Time'); xlabel(axTP, 'Time (ms)'); ylabel(axTP, 'kbps');
+    title(axTP, 'Throughput vs Time'); xlabel(axTP, 'Time (ms)'); ylabel(axTP, 'Mbps');
     axTP.Color = [0.14 0.14 0.20]; axTP.XColor = 'w'; axTP.YColor = 'w';
     axTP.Title.Color = 'w'; axTP.XLabel.Color = 'w'; axTP.YLabel.Color = 'w';
 
@@ -104,7 +107,7 @@ function NetworkSlicingApp()
     axBW.Title.Color = 'w'; axBW.XLabel.Color = 'w'; axBW.YLabel.Color = 'w';
 
     axDrop = uiaxes(fig, 'Position', [710 60 370 290]);
-    title(axDrop, 'Packet Loss'); xlabel(axDrop, 'Time (ms)'); ylabel(axDrop, 'Bits');
+    title(axDrop, 'Packet Loss Rate'); xlabel(axDrop, 'Time (ms)'); ylabel(axDrop, '%');
     axDrop.Color = [0.14 0.14 0.20]; axDrop.XColor = 'w'; axDrop.YColor = 'w';
     axDrop.Title.Color = 'w'; axDrop.XLabel.Color = 'w'; axDrop.YLabel.Color = 'w';
 
@@ -158,12 +161,34 @@ function NetworkSlicingApp()
                 throughputLog(idx, slot) = actualBitsTx;
                 avgThroughput(idx) = (1 - alpha) * avgThroughput(idx) + alpha * actualBitsTx;
 
-                if rbsAssigned(idx) == 0
-                    latencyLog(idx, slot)    = slotDuration * 1000 * 4;
-                    packetDropLog(idx, slot)  = slotDemand(idx) * 0.05;
+                processingDelay = 0.3 + rand * 0.4;
+
+                if rbsAssigned(idx) == 0 || slotDemand(idx) == 0
+                    if strcmp(ueConfig(idx).Type, 'uRLLC')
+                        latencyLog(idx, slot) = 5 + rand * 3;
+                    elseif strcmp(ueConfig(idx).Type, 'eMBB')
+                        latencyLog(idx, slot) = 15 + rand * 10;
+                    else
+                        latencyLog(idx, slot) = 20 + rand * 30;
+                    end
+                    if slotDemand(idx) > 0
+                        packetDropLog(idx, slot) = 1;
+                    end
                 else
-                    satisfactionRatio = actualBitsTx / slotDemand(idx);
-                    latencyLog(idx, slot) = (slotDuration * 1000) + ((1 - satisfactionRatio) * 5);
+                    satisfactionRatio = actualBitsTx / max(slotDemand(idx), 1e-9);
+                    queueingDelay = (1 - satisfactionRatio) * 8 * (1 + rand * 0.5);
+
+                    if strcmp(ueConfig(idx).Type, 'uRLLC')
+                        latencyLog(idx, slot) = processingDelay + 0.2 + queueingDelay * 0.3;
+                    elseif strcmp(ueConfig(idx).Type, 'eMBB')
+                        latencyLog(idx, slot) = processingDelay + slotDuration*1000 + queueingDelay;
+                    else
+                        latencyLog(idx, slot) = processingDelay + slotDuration*1000*2 + queueingDelay * 1.5;
+                    end
+
+                    if satisfactionRatio < 0.5
+                        packetDropLog(idx, slot) = 1;
+                    end
                 end
             end
         end
@@ -172,10 +197,12 @@ function NetworkSlicingApp()
         timeAxisMs = (1:simTime) * (slotDuration * 1000);
         get_metric = @(data, type) sum(data(arrayfun(@(x) strcmp(x.Type, type), ueConfig), :), 1);
         get_mean   = @(data, type) mean(data(arrayfun(@(x) strcmp(x.Type, type), ueConfig), :), 1, 'omitnan');
+        count_s    = @(type) sum(arrayfun(@(x) strcmp(x.Type, type), ueConfig));
 
-        tp_embb  = get_metric(throughputLog, 'eMBB')  ./ 1e3;
-        tp_urllc = get_metric(throughputLog, 'uRLLC') ./ 1e3;
-        tp_mmtc  = get_metric(throughputLog, 'mMTC')  ./ 1e3;
+        % Throughput in Mbps (bits/slot -> bits/s -> Mbps)
+        tp_embb  = get_metric(throughputLog, 'eMBB')  ./ slotDuration ./ 1e6;
+        tp_urllc = get_metric(throughputLog, 'uRLLC') ./ slotDuration ./ 1e6;
+        tp_mmtc  = get_metric(throughputLog, 'mMTC')  ./ slotDuration ./ 1e6;
 
         lat_embb  = get_mean(latencyLog, 'eMBB');
         lat_urllc = get_mean(latencyLog, 'uRLLC');
@@ -185,17 +212,20 @@ function NetworkSlicingApp()
         rb_urllc = get_metric(rbsLog, 'uRLLC');
         rb_mmtc  = get_metric(rbsLog, 'mMTC');
 
-        drop_embb  = get_metric(packetDropLog, 'eMBB');
-        drop_urllc = get_metric(packetDropLog, 'uRLLC');
-        drop_mmtc  = get_metric(packetDropLog, 'mMTC');
+        % Packet loss rate per slot (%) per slice
+        nE = max(count_s('eMBB'), 1); nU = max(count_s('uRLLC'), 1); nM = max(count_s('mMTC'), 1);
+        drop_embb  = get_metric(packetDropLog, 'eMBB')  ./ nE * 100;
+        drop_urllc = get_metric(packetDropLog, 'uRLLC') ./ nU * 100;
+        drop_mmtc  = get_metric(packetDropLog, 'mMTC')  ./ nM * 100;
 
-        % ---- Update Throughput Plot ----
+        % ---- Update Throughput Plot (Mbps) ----
         cla(axTP);
         hold(axTP, 'on'); grid(axTP, 'on');
         if any(tp_embb);  plot(axTP, timeAxisMs, tp_embb,  'b-', 'LineWidth', 1.5); end
         if any(tp_urllc); plot(axTP, timeAxisMs, tp_urllc, 'r-', 'LineWidth', 1.5); end
         if any(tp_mmtc);  plot(axTP, timeAxisMs, tp_mmtc,  'g-', 'LineWidth', 1.5); end
-        title(axTP, 'Throughput vs Time'); legend(axTP, {'eMBB','uRLLC','mMTC'}, 'TextColor', 'w', 'Location', 'best');
+        title(axTP, 'Throughput vs Time'); ylabel(axTP, 'Mbps');
+        legend(axTP, {'eMBB','uRLLC','mMTC'}, 'TextColor', 'w', 'Location', 'best');
 
         % ---- Update Latency Plot ----
         cla(axLat);
@@ -203,7 +233,8 @@ function NetworkSlicingApp()
         if ~all(isnan(lat_embb));  plot(axLat, timeAxisMs, lat_embb,  'b-', 'LineWidth', 1.5); end
         if ~all(isnan(lat_urllc)); plot(axLat, timeAxisMs, lat_urllc, 'r-', 'LineWidth', 1.5); end
         if ~all(isnan(lat_mmtc));  plot(axLat, timeAxisMs, lat_mmtc,  'g-', 'LineWidth', 1.5); end
-        title(axLat, 'Latency vs Time'); legend(axLat, {'eMBB','uRLLC','mMTC'}, 'TextColor', 'w', 'Location', 'best');
+        title(axLat, 'Latency vs Time'); ylabel(axLat, 'ms');
+        legend(axLat, {'eMBB','uRLLC','mMTC'}, 'TextColor', 'w', 'Location', 'best');
 
         % ---- Update Bandwidth Allocation Plot ----
         cla(axBW);
@@ -212,22 +243,30 @@ function NetworkSlicingApp()
         if length(a) >= 1; a(1).FaceColor = [0 0.45 0.74]; end
         if length(a) >= 2; a(2).FaceColor = [0.85 0.33 0.10]; end
         if length(a) >= 3; a(3).FaceColor = [0.47 0.67 0.19]; end
-        title(axBW, 'Bandwidth Allocation'); legend(axBW, {'eMBB','uRLLC','mMTC'}, 'TextColor', 'w', 'Location', 'best');
+        title(axBW, 'Bandwidth Allocation'); ylabel(axBW, 'RBs');
+        legend(axBW, {'eMBB','uRLLC','mMTC'}, 'TextColor', 'w', 'Location', 'best');
         ylim(axBW, [0 totalRBs + 5]);
 
-        % ---- Update Packet Loss Plot ----
+        % ---- Update Packet Loss Rate Plot (%) ----
         cla(axDrop);
         hold(axDrop, 'on'); grid(axDrop, 'on');
         if any(drop_embb);  plot(axDrop, timeAxisMs, drop_embb,  'b-', 'LineWidth', 1.5); end
         if any(drop_urllc); plot(axDrop, timeAxisMs, drop_urllc, 'r-', 'LineWidth', 1.5); end
         if any(drop_mmtc);  plot(axDrop, timeAxisMs, drop_mmtc,  'g-', 'LineWidth', 1.5); end
-        title(axDrop, 'Packet Loss'); legend(axDrop, {'eMBB','uRLLC','mMTC'}, 'TextColor', 'w', 'Location', 'best');
+        title(axDrop, 'Packet Loss Rate'); ylabel(axDrop, '%');
+        legend(axDrop, {'eMBB','uRLLC','mMTC'}, 'TextColor', 'w', 'Location', 'best');
 
         % ---- Update Statistics Panel ----
-        totalTP = sum(throughputLog(:)) / 1e6;
+        totalTP = mean(sum(throughputLog, 1)) / slotDuration / 1e6; % average Mbps
         avgLat  = mean(latencyLog(:), 'omitnan');
-        jain_n  = sum(avgThroughput)^2;
-        jain_d  = numUEs * sum(avgThroughput.^2);
+        totalDrops = sum(packetDropLog(:));
+        totalPackets = numUEs * simTime;
+        pktLossRate = totalDrops / totalPackets * 100;
+
+        % Jain's Fairness Index on per-user average throughput
+        perUserAvgTP = mean(throughputLog, 2); % average throughput per user over time
+        jain_n  = sum(perUserAvgTP)^2;
+        jain_d  = numUEs * sum(perUserAvgTP.^2);
         fairness = jain_n / (jain_d + 1e-6);
 
         haseMBB  = any(arrayfun(@(x) strcmp(x.Type, 'eMBB'), ueConfig));
@@ -235,10 +274,11 @@ function NetworkSlicingApp()
         hasmMTC  = any(arrayfun(@(x) strcmp(x.Type, 'mMTC'), ueConfig));
         activeSlices = haseMBB + hasuRLLC + hasmMTC;
 
-        lblThroughput.Text    = sprintf('Total Throughput: %.2f Mbps', totalTP);
-        lblLatency.Text       = sprintf('Avg Latency: %.2f ms', avgLat);
-        lblFairness.Text      = sprintf('Jain Fairness: %.4f', fairness);
-        lblActiveSlices.Text  = sprintf('Active Slices: %d', activeSlices);
+        lblThroughput.Text     = sprintf('Total Throughput: %.2f Mbps', totalTP);
+        lblLatency.Text        = sprintf('Avg Latency: %.2f ms', avgLat);
+        lblFairness.Text       = sprintf('Jain Fairness: %.4f', fairness);
+        lblPacketLoss.Text     = sprintf('Packet Loss: %.2f%%', pktLossRate);
+        lblActiveSlices.Text   = sprintf('Active Slices: %d', activeSlices);
         lblUsersConnected.Text = sprintf('Users Connected: %d', numUEs);
 
         lblStatus.Text = 'Simulation complete!';
