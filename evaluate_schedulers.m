@@ -31,7 +31,7 @@ function [tp_mbps, avg_lat, fairness, pktLoss] = run_sim_with_scheduler(schedFun
     for slot = 1:simTime
         [instantaneousRB_Rate, slotDemand] = channel_model(ueConfig, numUEs, gnobPosition, carrier, slotDuration);
         [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs, instantaneousRB_Rate);
-        rbsAssigned = schedFunc(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig);
+        rbsAssigned = schedFunc(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig, slotDemand);
         
         for idx = 1:numUEs
             potentialBitsTx = rbsAssigned(idx) * instantaneousRB_Rate(idx);

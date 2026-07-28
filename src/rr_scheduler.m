@@ -1,10 +1,11 @@
-function rbsAssigned = rr_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig)
+function rbsAssigned = rr_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig, slotDemand)
     rbsAssigned = zeros(numUEs, 1);
     
-    % Group UEs by slice
-    embbIdx = find(arrayfun(@(x) strcmp(x.Type, 'eMBB'), ueConfig));
-    urllcIdx = find(arrayfun(@(x) strcmp(x.Type, 'uRLLC'), ueConfig));
-    mmtcIdx = find(arrayfun(@(x) strcmp(x.Type, 'mMTC'), ueConfig));
+    % Group ACTIVE users by slice type
+    activeIdx = find(slotDemand > 0);
+    embbIdx  = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'eMBB'), activeIdx));
+    urllcIdx = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'uRLLC'), activeIdx));
+    mmtcIdx  = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'mMTC'), activeIdx));
     
     % Helper function for Round Robin within a slice
     function assign_rr(pool, indices)

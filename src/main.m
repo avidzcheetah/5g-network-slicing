@@ -31,7 +31,7 @@ for slot = 1:simTime
     [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs, instantaneousRB_Rate);
     
     % Allocate Radio Resource Blocks dynamically via PF metrics scheduler
-    rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig);
+    rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig, slotDemand);
     
     % Realize Data Transmission & Logging updates
     for idx = 1:numUEs

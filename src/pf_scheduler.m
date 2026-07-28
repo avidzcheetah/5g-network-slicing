@@ -1,14 +1,15 @@
-function rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig)
+function rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig, slotDemand)
     % Proportional Fair scheduler: distributes RBs proportionally to PF metric
     % PF metric = instantaneous_rate / average_throughput (favors starved users)
     
     pfPriority = instantaneousRB_Rate ./ (avgThroughput + 1e-6);
     rbsAssigned = zeros(numUEs, 1);
 
-    % Group users by slice type
-    embbIdx  = find(arrayfun(@(x) strcmp(x.Type, 'eMBB'), ueConfig));
-    urllcIdx = find(arrayfun(@(x) strcmp(x.Type, 'uRLLC'), ueConfig));
-    mmtcIdx  = find(arrayfun(@(x) strcmp(x.Type, 'mMTC'), ueConfig));
+    % Group ACTIVE users by slice type
+    activeIdx = find(slotDemand > 0);
+    embbIdx  = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'eMBB'), activeIdx));
+    urllcIdx = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'uRLLC'), activeIdx));
+    mmtcIdx  = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'mMTC'), activeIdx));
 
     % Distribute RBs within each slice pool
     allocate_slice(embbIdx,  embbRBsPool);

@@ -152,7 +152,7 @@ function NetworkSlicingApp()
         for slot = 1:simTime
             [instantaneousRB_Rate, slotDemand] = channel_model(ueConfig, numUEs, gnobPosition, carrier, slotDuration);
             [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(ueConfig, slotDemand, totalRBs, instantaneousRB_Rate);
-            rbsAssigned = schedFn(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig);
+            rbsAssigned = schedFn(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig, slotDemand);
             rbsLog(:, slot) = rbsAssigned;
 
             for idx = 1:numUEs

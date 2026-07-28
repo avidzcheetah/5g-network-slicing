@@ -1,9 +1,14 @@
-function rbsAssigned = wfq_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig)
+function rbsAssigned = wfq_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig, slotDemand)
     rbsAssigned = zeros(numUEs, 1);
     
+    % Group ACTIVE users by slice type
+    activeIdx = find(slotDemand > 0);
+    embbIdx  = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'eMBB'), activeIdx));
+    urllcIdx = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'uRLLC'), activeIdx));
+    mmtcIdx  = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'mMTC'), activeIdx));
+    
     % Helper function for Weighted Fair Queuing
-    function assign_wfq(pool, sliceType, baseWeight)
-        indices = find(arrayfun(@(x) strcmp(x.Type, sliceType), ueConfig));
+    function assign_wfq(pool, indices, baseWeight)
         if pool <= 0 || isempty(indices)
             return;
         end
@@ -39,7 +44,7 @@ function rbsAssigned = wfq_scheduler(instantaneousRB_Rate, avgThroughput, embbRB
     end
 
     % Base weights
-    assign_wfq(embbRBsPool, 'eMBB', 1.0);
-    assign_wfq(urllcRBsPool, 'uRLLC', 3.0);
-    assign_wfq(mmtcRBsPool, 'mMTC', 2.0);
+    assign_wfq(embbRBsPool, embbIdx, 2);
+    assign_wfq(urllcRBsPool, urllcIdx, 5);
+    assign_wfq(mmtcRBsPool, mmtcIdx, 1);
 end

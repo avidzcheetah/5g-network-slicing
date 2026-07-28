@@ -1,9 +1,14 @@
-function rbsAssigned = priority_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig)
+function rbsAssigned = priority_scheduler(instantaneousRB_Rate, avgThroughput, embbRBsPool, urllcRBsPool, mmtcRBsPool, numUEs, ueConfig, slotDemand)
     rbsAssigned = zeros(numUEs, 1);
     
+    % Group ACTIVE users by slice type
+    activeIdx = find(slotDemand > 0);
+    embbIdx  = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'eMBB'), activeIdx));
+    urllcIdx = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'uRLLC'), activeIdx));
+    mmtcIdx  = activeIdx(arrayfun(@(x) strcmp(ueConfig(x).Type, 'mMTC'), activeIdx));
+    
     % Helper function for Strict Priority within a slice based on channel condition (highest rate gets priority)
-    function assign_priority(pool, sliceType)
-        indices = find(arrayfun(@(x) strcmp(x.Type, sliceType), ueConfig));
+    function assign_priority(pool, indices)
         if pool <= 0 || isempty(indices)
             return;
         end
@@ -28,7 +33,7 @@ function rbsAssigned = priority_scheduler(instantaneousRB_Rate, avgThroughput, e
         end
     end
 
-    assign_priority(embbRBsPool, 'eMBB');
-    assign_priority(urllcRBsPool, 'uRLLC');
-    assign_priority(mmtcRBsPool, 'mMTC');
+    assign_priority(embbRBsPool, embbIdx);
+    assign_priority(urllcRBsPool, urllcIdx);
+    assign_priority(mmtcRBsPool, mmtcIdx);
 end

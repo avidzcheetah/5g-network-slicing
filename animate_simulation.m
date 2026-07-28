@@ -71,7 +71,7 @@ for slot = 1:simTime
     
     [instantaneousRB_Rate, slotDemand] = channel_model(currentUEConfig, numActive, gnobPosition, carrier, slotDuration);
     [embbRBsPool, urllcRBsPool, mmtcRBsPool] = dynamic_slicer(currentUEConfig, slotDemand, totalRBs, instantaneousRB_Rate);
-    rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput(1:numActive), embbRBsPool, urllcRBsPool, mmtcRBsPool, numActive, currentUEConfig);
+    rbsAssigned = pf_scheduler(instantaneousRB_Rate, avgThroughput(1:numActive), embbRBsPool, urllcRBsPool, mmtcRBsPool, numActive, currentUEConfig, slotDemand);
     
     % Update throughput arrays (convert bits/slot -> Mbps)
     tp_embb = 0; tp_urllc = 0; tp_mmtc = 0;
