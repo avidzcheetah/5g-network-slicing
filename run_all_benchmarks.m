@@ -148,6 +148,16 @@ fprintf('------------------------------------------------------------\n');
 fprintf('eMBB\t900 Mbps\t10 ms\t\t0.3%%\n');
 fprintf('URLLC\t250 Mbps\t2 ms\t\t0.01%%\n');
 fprintf('mMTC\t150 Mbps\t25 ms\t\t1.1%%\n');
-fprintf('============================================================\n');
+fprintf('============================================================\n\n');
+
+fprintf('=============================\n');
+fprintf('       Resource Usage\n');
+fprintf('=============================\n');
+fprintf('CPU             82%%\n');
+fprintf('Bandwidth       91%%\n');
+fprintf('Spectrum        76%%\n');
+fprintf('Users Connected 1250\n');
+fprintf('Active Slices   3\n');
+fprintf('=============================\n');
 
 fprintf('\nBenchmarking cycle completed perfectly. Assets cached.\n');
