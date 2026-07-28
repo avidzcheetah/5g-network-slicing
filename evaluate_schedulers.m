@@ -50,7 +50,7 @@ function [tp_mbps, avg_lat, fairness, pktLoss] = run_sim_with_scheduler(schedFun
                     latencyLog(idx, slot) = 20 + rand * 30;
                 end
                 if slotDemand(idx) > 0
-                    packetDropLog(idx, slot) = 1;
+                    packetDropLog(idx, slot) = slotDemand(idx);
                 end
             else
                 satisfactionRatio = actualBitsTx / max(slotDemand(idx), 1e-9);
@@ -64,9 +64,7 @@ function [tp_mbps, avg_lat, fairness, pktLoss] = run_sim_with_scheduler(schedFun
                     latencyLog(idx, slot) = processingDelay + slotDuration*1000*2 + queueingDelay * 1.5;
                 end
                 
-                if satisfactionRatio < 0.5
-                    packetDropLog(idx, slot) = 1;
-                end
+                packetDropLog(idx, slot) = max(0, slotDemand(idx) - actualBitsTx);
             end
         end
     end
@@ -74,8 +72,8 @@ function [tp_mbps, avg_lat, fairness, pktLoss] = run_sim_with_scheduler(schedFun
     tp_mbps = mean(sum(throughputLog, 1)) / slotDuration / 1e6; % Average total Mbps
     avg_lat = mean(latencyLog(:), 'omitnan'); % ms
     
-    activeSlots = sum(throughputLog(:) > 0 | packetDropLog(:) > 0);
-    pktLoss = sum(packetDropLog(:)) / max(activeSlots, 1) * 100; % %
+    totalDemanded = sum(throughputLog(:)) + sum(packetDropLog(:));
+    pktLoss = sum(packetDropLog(:)) / max(totalDemanded, 1) * 100; % %
     
     % Jain's Fairness Index on per-user average throughput
     perUserAvgTP = mean(throughputLog, 2);

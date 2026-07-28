@@ -72,7 +72,7 @@ for slot = 1:simTime
                 latencyLog(idx, slot) = 20 + rand * 30;
             end
             if slotDemand(idx) > 0
-                packetDropLog(idx, slot) = 1;
+                packetDropLog(idx, slot) = slotDemand(idx);
             end
         else
             satisfactionRatio = actualBitsTx / max(slotDemand(idx), 1e-9);
@@ -86,9 +86,7 @@ for slot = 1:simTime
                 latencyLog(idx, slot) = processingDelay + slotDuration*1000*2 + queueingDelay * 1.5;
             end
             
-            if satisfactionRatio < 0.5
-                packetDropLog(idx, slot) = 1;
-            end
+            packetDropLog(idx, slot) = max(0, slotDemand(idx) - actualBitsTx);
         end
     end
 end

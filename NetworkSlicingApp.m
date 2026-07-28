@@ -172,7 +172,7 @@ function NetworkSlicingApp()
                         latencyLog(idx, slot) = 20 + rand * 30;
                     end
                     if slotDemand(idx) > 0
-                        packetDropLog(idx, slot) = 1;
+                        packetDropLog(idx, slot) = slotDemand(idx);
                     end
                 else
                     satisfactionRatio = actualBitsTx / max(slotDemand(idx), 1e-9);
@@ -186,9 +186,7 @@ function NetworkSlicingApp()
                         latencyLog(idx, slot) = processingDelay + slotDuration*1000*2 + queueingDelay * 1.5;
                     end
 
-                    if satisfactionRatio < 0.5
-                        packetDropLog(idx, slot) = 1;
-                    end
+                    packetDropLog(idx, slot) = max(0, slotDemand(idx) - actualBitsTx);
                 end
             end
         end
@@ -213,10 +211,22 @@ function NetworkSlicingApp()
         rb_mmtc  = get_metric(rbsLog, 'mMTC');
 
         % Packet loss rate per slot (%) per slice
-        nE = max(count_s('eMBB'), 1); nU = max(count_s('uRLLC'), 1); nM = max(count_s('mMTC'), 1);
-        drop_embb  = get_metric(packetDropLog, 'eMBB')  ./ nE * 100;
-        drop_urllc = get_metric(packetDropLog, 'uRLLC') ./ nU * 100;
-        drop_mmtc  = get_metric(packetDropLog, 'mMTC')  ./ nM * 100;
+        % To get exact percentage per slot: sum(dropped) / sum(demanded)
+        tx_embb  = get_metric(throughputLog, 'eMBB');
+        tx_urllc = get_metric(throughputLog, 'uRLLC');
+        tx_mmtc  = get_metric(throughputLog, 'mMTC');
+        
+        drop_embb_bits  = get_metric(packetDropLog, 'eMBB');
+        drop_urllc_bits = get_metric(packetDropLog, 'uRLLC');
+        drop_mmtc_bits  = get_metric(packetDropLog, 'mMTC');
+        
+        demanded_embb  = tx_embb + drop_embb_bits;
+        demanded_urllc = tx_urllc + drop_urllc_bits;
+        demanded_mmtc  = tx_mmtc + drop_mmtc_bits;
+        
+        drop_embb  = drop_embb_bits ./ max(demanded_embb, 1) * 100;
+        drop_urllc = drop_urllc_bits ./ max(demanded_urllc, 1) * 100;
+        drop_mmtc  = drop_mmtc_bits ./ max(demanded_mmtc, 1) * 100;
 
         % ---- Update Throughput Plot (Mbps) ----
         cla(axTP);
@@ -260,10 +270,10 @@ function NetworkSlicingApp()
         totalTP = mean(sum(throughputLog, 1)) / slotDuration / 1e6; % average Mbps
         avgLat  = mean(latencyLog(:), 'omitnan');
         
-        % Packet Loss: only count slots where users actually demanded data
+        % Packet Loss: exact bits dropped vs demanded
         totalDrops = sum(packetDropLog(:));
-        activeSlots = sum(throughputLog(:) > 0 | packetDropLog(:) > 0);
-        pktLossRate = totalDrops / max(activeSlots, 1) * 100;
+        totalDemanded = sum(throughputLog(:)) + totalDrops;
+        pktLossRate = totalDrops / max(totalDemanded, 1) * 100;
 
         % Jain's Fairness Index on per-user average throughput (active users only)
         perUserAvgTP = mean(throughputLog, 2);

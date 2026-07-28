@@ -10,6 +10,7 @@ function [ueConfig, numUEs] = traffic_generator(scenario, numUEs_target)
     
     % If a custom target is provided, generate random users based on scenario probability
     if numUEs_target > 0
+        scaleFactor = max(1, numUEs_target / 10); % Baseline scale is 10 users
         for i = 1:numUEs_target
             r = rand;
             pos = [(rand-0.5)*200, (rand-0.5)*200, 1.5]; % random position within 100m
@@ -17,32 +18,32 @@ function [ueConfig, numUEs] = traffic_generator(scenario, numUEs_target)
                 case 'Normal'
                     % 70% eMBB, 30% uRLLC
                     if r < 0.7
-                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', 40e6 + rand*20e6);
+                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', (40e6 + rand*20e6) / scaleFactor);
                     else
-                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', 1.5e6 + rand*1e6);
+                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', (1.5e6 + rand*1e6) / scaleFactor);
                     end
                 case 'PeakHour'
                     % 90% eMBB (high load), 10% uRLLC
                     if r < 0.9
-                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', 150e6 + rand*50e6);
+                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', (150e6 + rand*50e6) / scaleFactor);
                     else
-                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', 2e6);
+                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', 2e6 / scaleFactor);
                     end
                 case 'Emergency'
                     % 20% eMBB, 80% uRLLC
                     if r < 0.2
-                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', 20e6);
+                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', 20e6 / scaleFactor);
                     else
-                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', 6e6 + rand*4e6);
+                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', (6e6 + rand*4e6) / scaleFactor);
                     end
                 case 'IoTHeavy'
                     % 10% eMBB, 5% uRLLC, 85% mMTC
                     if r < 0.10
-                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', 40e6);
+                        ueConfig(end+1) = struct('Type', 'eMBB', 'Position', pos, 'TrafficLoad', 40e6 / scaleFactor);
                     elseif r < 0.15
-                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', 1.5e6);
+                        ueConfig(end+1) = struct('Type', 'uRLLC', 'Position', pos, 'TrafficLoad', 1.5e6 / scaleFactor);
                     else
-                        ueConfig(end+1) = struct('Type', 'mMTC', 'Position', pos, 'TrafficLoad', 0.5e6);
+                        ueConfig(end+1) = struct('Type', 'mMTC', 'Position', pos, 'TrafficLoad', 0.5e6 / scaleFactor);
                     end
             end
         end

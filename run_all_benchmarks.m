@@ -158,9 +158,18 @@ mmtc_lat  = mean(get_mean_metric(lat_peak, ueConfig_peak, 'mMTC'), 'omitnan');
 nEmbb_peak  = count_slice(ueConfig_peak, 'eMBB');
 nUrllc_peak = count_slice(ueConfig_peak, 'uRLLC');
 nMmtc_peak  = count_slice(ueConfig_peak, 'mMTC');
-embb_drop  = sum(get_metric(drop_peak, ueConfig_peak, 'eMBB')) / max(sum(sum(tx_peak(strcmp({ueConfig_peak.Type}, 'eMBB'), :) > 0 | drop_peak(strcmp({ueConfig_peak.Type}, 'eMBB'), :) > 0)), 1) * 100;
-urllc_drop = sum(get_metric(drop_peak, ueConfig_peak, 'uRLLC')) / max(sum(sum(tx_peak(strcmp({ueConfig_peak.Type}, 'uRLLC'), :) > 0 | drop_peak(strcmp({ueConfig_peak.Type}, 'uRLLC'), :) > 0)), 1) * 100;
-mmtc_drop  = sum(get_metric(drop_peak, ueConfig_peak, 'mMTC')) / max(sum(sum(tx_peak(strcmp({ueConfig_peak.Type}, 'mMTC'), :) > 0 | drop_peak(strcmp({ueConfig_peak.Type}, 'mMTC'), :) > 0)), 1) * 100;
+
+drop_embb_peak  = sum(get_metric(drop_peak, ueConfig_peak, 'eMBB'));
+drop_urllc_peak = sum(get_metric(drop_peak, ueConfig_peak, 'uRLLC'));
+drop_mmtc_peak  = sum(get_metric(drop_peak, ueConfig_peak, 'mMTC'));
+
+tx_embb_peak  = sum(get_metric(tx_peak, ueConfig_peak, 'eMBB'));
+tx_urllc_peak = sum(get_metric(tx_peak, ueConfig_peak, 'uRLLC'));
+tx_mmtc_peak  = sum(get_metric(tx_peak, ueConfig_peak, 'mMTC'));
+
+embb_drop  = drop_embb_peak / max(tx_embb_peak + drop_embb_peak, 1) * 100;
+urllc_drop = drop_urllc_peak / max(tx_urllc_peak + drop_urllc_peak, 1) * 100;
+mmtc_drop  = drop_mmtc_peak / max(tx_mmtc_peak + drop_mmtc_peak, 1) * 100;
 
 fprintf('\n============================================================\n');
 fprintf('           SLICE PERFORMANCE SUMMARY REPORT\n');
